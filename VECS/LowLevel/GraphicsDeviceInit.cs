@@ -12,7 +12,7 @@ namespace VECS.LowLevel
     internal static class GraphicsDeviceInit
     {
 #if DEBUG
-        public static bool BreakOnValidationError = true;
+        public static bool BreakOnValidationError = false;
         private readonly static string[] _requiredValidationLayers = ["VK_LAYER_KHRONOS_validation"];
 #endif
         private readonly static VkUtf8String[] _requiredDeviceExtensions = [
@@ -278,6 +278,7 @@ namespace VECS.LowLevel
             SwapChainSupport = swapChainSupport;
             var propertiesVK10 = PropertiesVK10;
             var str = new VkUtf8String(propertiesVK10.deviceName);
+            _physicalDeviceName = str.ToString();
             Console.WriteLine("Physical device: {0}", str);
             Console.WriteLine("Selected swapchain frame count: {0}", SwapChain.SWAP_CHAIN_IMAGE_COUNT);
         }
@@ -593,10 +594,12 @@ namespace VECS.LowLevel
                 createInfo.pQueueCreateInfos = pQueueCreateInfos;
                 _instanceApi.vkCreateDevice(_physicalDevice, in createInfo, null, out _device).CheckResult("Failed to create logical device");
             }
-
+            SetObjectName(VkObjectType.PhysicalDevice, _physicalDevice.Handle, $"Main_({_physicalDeviceName})");
+            SetObjectName(VkObjectType.Device, _device.Handle, $"Main_({_physicalDeviceName})");
             _deviceApi = Vulkan.GetApi(_instance, _device);
 
             _deviceApi.vkGetDeviceQueue(indices.graphicsFamily, 0, out _mainQueue);
+            SetObjectName(VkObjectType.Queue, _mainQueue.Handle, "Graphics_Compute_Present_Main");
         }
 
         #endregion

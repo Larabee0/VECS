@@ -1,9 +1,15 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using BepuUtilities.Memory;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -28,6 +34,8 @@ namespace VECS
 
         private static HashSet<string> RemovePasses = [];
         private static HashSet<string> DisabledPasses = [];
+        private static readonly Dictionary<PassCategory, ExecutionVariant> _cachedExecutionVariants = [];
+
 
 #if DEBUG
         private static string[] ExecutionOrderEnglish;
@@ -117,189 +125,454 @@ namespace VECS
 
         }
 
-        private static List<RenderPass> localExecutePass = [];
-
-        private static Dictionary<string, int> _attachmentFrequency = [];
-        private static Dictionary<string, VkImageLayout> _imaginaryLayout = [];
-
-        private static void BuildMemoryBarriers()
+        private struct InOutOp
         {
-            _attachmentFrequency.Clear();
-            _imaginaryLayout.Clear();
-            localExecutePass.ForEach(pass =>
-            {
-                pass.Attachments.ForEach(attachment =>
-                {
-                    if (!_attachmentFrequency.TryAdd(attachment.AttachmentResourceName, 1))
-                    {
-                        _attachmentFrequency[attachment.AttachmentResourceName]++;
-                    }
-                    _imaginaryLayout.TryAdd(attachment.AttachmentResourceName, VkImageLayout.Undefined);
-                });
-            });
+            public VkImageLayout ActualInputOp;
+            public VkImageLayout InputOp;
+            public VkImageLayout PreExecuteOp;
+            public VkImageLayout PostExecuteOp;
 
-            for (int i = 0; i < localExecutePass.Count; i++)
+            public InOutOp()
             {
-                List<RenderPassAttachmentUsageInfo> attachments = localExecutePass[i].Attachments;
-                localExecutePass[i].ImageMemoryBarrierStackSize = 0;
-                for (int j = 0; j < attachments.Count; j++)
+                ActualInputOp = VkImageLayout.Undefined;
+                InputOp = VkImageLayout.Undefined;
+                PreExecuteOp = VkImageLayout.Undefined;
+                PostExecuteOp = VkImageLayout.Undefined;
+            }
+        }
+
+        private class ExecutionVariant
+        {
+            public readonly PassCategory CategoryFlags;
+            public int GroupCount;
+            public int[] LocalExecutePass = [];
+            public bool[] Skip = [];
+            private bool _everBuiltBarriers = false;
+            public InOutOp[][] LocalExecuteOps;
+
+            private readonly Dictionary<string, int> _attachmentFrequency = [];
+            private readonly Dictionary<string, VkImageLayout> _endLayouts = [];
+
+            public ExecutionVariant(PassCategory categoryFlags)
+            {
+                CategoryFlags = categoryFlags;
+                Rebuild();
+            }
+
+            public void Rebuild()
+            {
+                List<int> localExecutePass = [];
+                PassCategory lastCategory = PassCategory.None;
+                GroupCount = 0;
+                for (int i = 0; i < ExecutionOrder.Count; i++)
                 {
-                    attachments[j].ClearInOutOps();
-                    if (TryGetResource(attachments[j].AttachmentResourceName, out var resource))
+                    int passIndex = ExecutionOrder[i];
+                    var pass = Passes[passIndex];
+                    if ((CategoryFlags & pass.PassCategory) == 0) continue;
+                    if (pass.PassCategory != lastCategory)
                     {
-                        localExecutePass[i].ImageMemoryBarrierStackSize += resource.Target.ImageCount;
+                        lastCategory = pass.PassCategory;
+                        GroupCount++;
                     }
-                    if (_attachmentFrequency[ attachments[j].AttachmentResourceName] == 1)
+                    localExecutePass.Add(passIndex);
+                }
+                Array.Resize(ref Skip, localExecutePass.Count);
+                Array.Resize(ref LocalExecutePass, localExecutePass.Count);
+                Array.Resize(ref LocalExecuteOps, localExecutePass.Count);
+                localExecutePass.CopyTo(LocalExecutePass);
+
+                for (int i = 0; i < LocalExecuteOps.Length; i++)
+                {
+                    LocalExecuteOps[i] = new InOutOp[Passes[LocalExecutePass[i]].Attachments.Count];
+                }
+
+                _everBuiltBarriers = false;
+            }
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public RenderPass GetPass(int index)
+            {
+                return Passes[LocalExecutePass[index]];
+            }
+
+            public int UpdateExecutingPasses(RendererFrameInfo frameInfo)
+            {
+                int runningPasses = 0;
+                bool rebuildBarriers = false || !_everBuiltBarriers;
+                for (int i = 0; i < LocalExecutePass.Length; i++)
+                {
+                    var pass = Passes[LocalExecutePass[i]];
+                    var skip = DisabledPasses.Contains(pass.Name) || !pass.HasCommands(new(frameInfo, VkCommandBuffer.Null));
+                    if (skip != Skip[i])
                     {
-                        _imaginaryLayout[attachments[j].AttachmentResourceName] = 
-                            attachments[j].InputOp = 
-                                _imaginaryLayout[attachments[j].AttachmentResourceName] == VkImageLayout.Undefined 
-                                    ? attachments[j].InputLayoutExpectations 
-                                    : VkImageLayout.Undefined;
-                        if (attachments[j].OutputLayout != VkImageLayout.Undefined && attachments[j].OutputLayout != attachments[j].InputOp)
+                        Skip[i] = skip;
+                        rebuildBarriers = true;
+                    }
+                    if (!skip)
+                    {
+                        runningPasses++;
+                    }
+                }
+
+                if (rebuildBarriers)
+                {
+                    BuildMemoryBarriers();
+                }
+
+                for (int i = 0; i < LocalExecutePass.Length; i++)
+                {
+                    if (Skip[i]) continue;
+                    var imageOps = LocalExecuteOps[i];
+
+                    for (int j = 0; j < imageOps.Length; j++)
+                    {
+                        if (imageOps[j].InputOp != VkImageLayout.Undefined)
                         {
-                            //_imaginaryLayout[attachments[j].AttachmentResourceName] = attachments[j].OutputOp = attachments[j].OutputLayout;
+                            imageOps[j].ActualInputOp = imageOps[j].InputOp;
+                        }
+                        else if (TryGetResource(Passes[LocalExecutePass[i]].Attachments[j].AttachmentResourceName, out var rt))
+                        {
+                            imageOps[j].ActualInputOp = rt.Target.First.ImageLayout;
+                        }
+                        else
+                        {
+                            throw new InvalidOperationException("Cannot get initial image layout");
                         }
                     }
-                    else
-                    {
-                        var currentLayout = _imaginaryLayout[attachments[j].AttachmentResourceName];
-                        var inputLayout = attachments[j].InputLayoutExpectations;
-                        var outputLayout = attachments[j].OutputLayout;
-                        outputLayout = outputLayout == VkImageLayout.Undefined ? inputLayout : outputLayout;
-                        if (inputLayout != VkImageLayout.Undefined && currentLayout != inputLayout)
-                        {
-                            currentLayout = attachments[j].InputOp = inputLayout;
-                        }
+                }
+                return runningPasses;
+            }
 
-                        var nextOccurance = GetNextPassWithAttachment(i, attachments[j].AttachmentResourceName);
-                        if (nextOccurance != null)
+            private void BuildMemoryBarriers()
+            {
+                _attachmentFrequency.Clear();
+                _endLayouts.Clear();
+                for (int i = 0; i < LocalExecutePass.Length; i++)
+                {
+                    if (Skip[i]) continue;
+                    Passes[LocalExecutePass[i]].Attachments.ForEach(attachment =>
+                    {
+                        if (!_attachmentFrequency.TryAdd(attachment.AttachmentResourceName, 1))
                         {
-                            if (nextOccurance.InputLayoutExpectations != outputLayout)
+                            _attachmentFrequency[attachment.AttachmentResourceName]++;
+                        }
+                        _endLayouts.TryAdd(attachment.AttachmentResourceName, VkImageLayout.Undefined);
+                    });
+                }
+
+                for (int i = 0; i < LocalExecutePass.Length; i++)
+                {
+                    if (Skip[i]) continue;
+                    List<RenderPassAttachmentUsageInfo> attachments = Passes[LocalExecutePass[i]].Attachments;
+                    Passes[LocalExecutePass[i]].ImageMemoryBarrierStackSize = 0;
+                    var attachmentOps = LocalExecuteOps[i];
+                    Array.Clear(attachmentOps);
+                    for (int j = 0; j < attachments.Count; j++)
+                    {
+                        string RTName = attachments[j].AttachmentResourceName;
+                        var inOutOps = attachmentOps[j];
+                        if (TryGetResource(RTName, out var resource))
+                        {
+                            Passes[LocalExecutePass[i]].ImageMemoryBarrierStackSize += resource.Target.ImageCount;
+                        }
+                        if (_attachmentFrequency[RTName] == 1)
+                        {
+                            inOutOps.InputOp = _endLayouts[RTName];
+                            _endLayouts[RTName] =
+                                inOutOps.PreExecuteOp =
+                                    _endLayouts[RTName] == VkImageLayout.Undefined
+                                        ? attachments[j].InputLayoutExpectations
+                                        : VkImageLayout.Undefined;
+                            if (attachments[j].OutputLayout != VkImageLayout.Undefined && attachments[j].OutputLayout != inOutOps.PreExecuteOp)
                             {
-                                outputLayout = nextOccurance.InputLayoutExpectations;
+                                _endLayouts[attachments[j].AttachmentResourceName] = inOutOps.PostExecuteOp = attachments[j].OutputLayout;
+                            }
+                        }
+                        else
+                        {
+                            var currentLayout = _endLayouts[RTName];
+                            inOutOps.InputOp = currentLayout;
+                            var inputLayout = attachments[j].InputLayoutExpectations;
+                            var outputLayout = attachments[j].OutputLayout;
+                            outputLayout = outputLayout == VkImageLayout.Undefined ? inputLayout : outputLayout;
+                            if (inputLayout != VkImageLayout.Undefined && currentLayout != inputLayout)
+                            {
+                                currentLayout = inOutOps.PreExecuteOp = inputLayout;
+                            }
+
+                            var nextOccurance = GetNextPassWithAttachment(i, RTName);
+                            if (nextOccurance.AttachmentResourceName != null)
+                            {
+                                if (nextOccurance.InputLayoutExpectations != outputLayout)
+                                {
+                                    outputLayout = nextOccurance.InputLayoutExpectations;
+                                }
                             }
 
                             if (outputLayout != VkImageLayout.Undefined && outputLayout != currentLayout)
                             {
-                                //currentLayout = attachments[j].OutputOp = outputLayout;
+                                currentLayout = inOutOps.PostExecuteOp = outputLayout;
                             }
+                            _endLayouts[RTName] = currentLayout;
                         }
-
-                        _imaginaryLayout[attachments[j].AttachmentResourceName] = currentLayout;
+                        attachmentOps[j] = inOutOps;
+                        Debug.Assert(_endLayouts[RTName] != VkImageLayout.Undefined, "Render target used in pass has potentially undefined layout");
                     }
-                    Debug.Assert(_imaginaryLayout[attachments[j].AttachmentResourceName] != VkImageLayout.Undefined, "Render target used in pass has potentially undefined layout");
+                }
+                _everBuiltBarriers = true;
+            }
+
+            private RenderPassAttachmentUsageInfo GetNextPassWithAttachment(int index, string attachment)
+            {
+                for (int i = index + 1; i < LocalExecutePass.Length; i++)
+                {
+                    if (Skip[i]) continue;
+                    var nextAttachment = Passes[LocalExecutePass[i]].Attachments.FirstOrDefault(a => a.AttachmentResourceName == attachment);
+                    if (nextAttachment.AttachmentResourceName == null) continue;
+                    return nextAttachment;
+                }
+                return default;
+            }
+
+            public void SetAttachmentsToEndLayouts()
+            {
+                foreach (var item in _endLayouts)
+                {
+                    TryGetResource(item.Key, out var target);
+                    target.Target.SetImageLayoutSilent(item.Value);
                 }
             }
         }
 
-        private static RenderPassAttachmentUsageInfo GetNextPassWithAttachment(int index, string attachment)
-        {
-            for (int i = index + 1; i < localExecutePass.Count; i++)
-            {
-                var nextAttachment = localExecutePass[i].Attachments.FirstOrDefault(a => a.AttachmentResourceName == attachment);
-                if (nextAttachment == null) continue;
-                return nextAttachment;
-            }
-            return null;
-        }
-
-        public static void Execute(RendererFrameInfo frameInfo, ulong semaphoreOffset, PassCategory category = PassCategory.All)
+        public static ulong Execute(RendererFrameInfo frameInfo, ulong semaphoreOffset, PassCategory category = PassCategory.All)
         {
             if (Recompile) Compile();
-            _category = category;
-            _frameInfo = frameInfo;
-            _semaphoreOffset = semaphoreOffset;
+
+            ExecutionVariant passVariant = GetOrCreatePassVariant(category);
+
+            int passesToExecute = passVariant.UpdateExecutingPasses(frameInfo);
+            if (passesToExecute == 0) return 0;
+            Span<int> passIndices = stackalloc int[passesToExecute];
+            Span<Vector2Int> categoryGroups = stackalloc Vector2Int[passVariant.GroupCount];
+            GetExecutablePasses(passVariant, passIndices, categoryGroups, passesToExecute, out int groups);
+
+            passVariant.SetAttachmentsToEndLayouts();
+
+            var localExecutePass = passVariant.LocalExecutePass;
+
+            for (int i = 0; i < groups; i++)
+            {
+                var groupRange = categoryGroups[i];
+                for (int j = groupRange.X; j < groupRange.X + groupRange.Y; j++)
+                {
+                    int index = passIndices[j];
+                    ExecuatePass(passVariant.GetPass(index), passVariant.LocalExecuteOps[index], frameInfo);
+                }
+            }
+            return 0;
+        }
+
+        private static ExecutionVariant GetOrCreatePassVariant(PassCategory category)
+        {
+            if (!_cachedExecutionVariants.TryGetValue(category, out var passVariant))
+            {
+                _cachedExecutionVariants.Add(category, passVariant = new(category));
+            }
+
+            return passVariant;
+        }
+
+        public unsafe static ulong ExecuteParallel(RendererFrameInfo frameInfo, ulong semaphoreOffset, out Task waiter, PassCategory category = PassCategory.All)
+        {
+            if (Recompile) Compile();
+            ExecutionVariant passVariant = GetOrCreatePassVariant(category);
+            waiter = null;
+            int passesToExecute = passVariant.UpdateExecutingPasses(frameInfo);
+            if (passesToExecute == 0) return 0;
+            passVariant.SetAttachmentsToEndLayouts();
+            waiter = Task.Run(() =>
+            {
+                int* passIndices = stackalloc int[passesToExecute];
+                Vector2Int* categoryGroups = stackalloc Vector2Int[passVariant.GroupCount];
+
+                GetExecutablePasses(passVariant, new(passIndices, passesToExecute), new(categoryGroups, passVariant.GroupCount), passesToExecute, out int groups);
+
+                var localExecutePass = passVariant.LocalExecutePass;
+
+                VkCommandBuffer* submissions = stackalloc VkCommandBuffer[groups];
+
+                Execute(frameInfo, semaphoreOffset, passVariant, passIndices, categoryGroups, groups, submissions);
+                Playback(semaphoreOffset, groups, submissions);
+
+            });
+            return 1;// (ulong)groups;
+        }
+
+        private static unsafe void Execute(RendererFrameInfo frameInfo, ulong semaphoreOffset, ExecutionVariant passVariant, int* passIndices, Vector2Int* categoryGroups, int groups, VkCommandBuffer* submissions)
+        {
+            Application.ParallelForWaitNow(groups, (workerIndex, i) =>
+            {
+                submissions[i] = ExecutePassGroup(passVariant, categoryGroups[i], passIndices, semaphoreOffset, (uint)i, new(frameInfo, VkCommandBuffer.Null, workerIndex));
+            });
+        }
+
+        private static unsafe void Playback(ulong semaphoreOffset, int groups, VkCommandBuffer* submissions)
+        {
+            var commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+            GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+            GraphicsDevice.ExecuteSecondaryCommandBuffers(commandBuffer, new(submissions,groups));
+            // for (int i = 0; i < groups; i++)
+            // {
+            //     GraphicsDevice.ExecuteSecondaryCommandBuffers(commandBuffer, [submissions[i]]);
+            // }
+            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+            AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, Presenter.SemaphoreValue, semaphoreOffset, semaphoreOffset + 1, "");
+        }
+
+        private static unsafe VkCommandBuffer ExecutePassGroup(ExecutionVariant passVariant, Vector2Int groupRange, int* passIndices, ulong semaphoreOffset, uint iteration, RendererFrameInfo frameInfo)
+        {
+            var commandBuffer = GraphicsDevice.GetSecondaryCommandBuffer();
+
+
+            GraphicsDevice.BeginSecondaryCommandBuffer(commandBuffer);
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, $"{passVariant.CategoryFlags} Group {iteration} Cmd Buffer");
+            GraphicsDevice.BeginLabelCmd(commandBuffer, $"{passVariant.CategoryFlags} Group {iteration}");
             
-            localExecutePass.Clear();
-            for (int i = 0; i < ExecutionOrder.Count; i++)
+            frameInfo = new(frameInfo, commandBuffer);
+            BufferPool bufferPool = Application.ThreadDispatcher.GetThreadMemoryPool(frameInfo.WorkerThreadIndex);
+
+            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker = new(5, bufferPool);
+
+            for (int i = groupRange.X; i < groupRange.X + groupRange.Y; i++)
             {
-
-                int passIndex = ExecutionOrder[i];
-                var pass = Passes[passIndex];
-                if ((_category & pass.PassCategory) == 0 || DisabledPasses.Contains(pass.Name) || !pass.HasCommands(new(_frameInfo, VkCommandBuffer.Null))) continue;
-
-                localExecutePass.Add(pass);
+                int index = passIndices[i];
+                var imageOps = passVariant.LocalExecuteOps[index];
+                var pass = passVariant.GetPass(index);
+                GetLocalBarrierTracker(pass, imageOps, bufferPool, ref localbarrierTracker);
+                ExecuatePrimaryPerPass(pass, imageOps, localbarrierTracker, frameInfo);
+                localbarrierTracker.Clear();
             }
 
-            if (localExecutePass.Count == 0) return;
+            GraphicsDevice.EndLabelCmd(commandBuffer);
 
-            if(_secondaries.Length < localExecutePass.Count)
-            {
-                Array.Resize(ref _secondaries, localExecutePass.Count);
-            }
+            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer).CheckResult("Failed to end command buffer!");
+            
 
-            BuildMemoryBarriers();
-
-            for (int i = 0; i < localExecutePass.Count; i++)
-            {
-                ExecuatePass(i);
-            }
-            Span<VkCommandBuffer> commandBuffers = stackalloc VkCommandBuffer[localExecutePass.Count];
-            for (int i = 0; i < localExecutePass.Count; i++)
-            {
-                commandBuffers[i] = _secondaries[i].Item2;
-                //GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer, _secondaries[i].Item2);
-            }
-
-            //GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer, commandBuffers);
-
-            Array.Clear(_secondaries);
+            localbarrierTracker.Dispose(bufferPool);
+            return commandBuffer;
         }
 
-        private static PassCategory _category;
-        private static RendererFrameInfo _frameInfo;
-        private static ulong _semaphoreOffset;
-        private static (string,VkCommandBuffer)[] _secondaries = [];
-
-        public static ulong GetMaxPassRelativeSemaphoreValue()
+        private static void GetExecutablePasses(ExecutionVariant passVariant, Span<int> passIndices, Span<Vector2Int> categoryGroups, int passesToExecute, out int groupCount)
         {
-            return (ulong)ExecutionOrder.Count;
+            int localpassesToExecute = 0;
+            groupCount = -1;
+            PassCategory lastCategory = PassCategory.None;
+            var localExecutePasses = passVariant.LocalExecutePass;
+            for (int i = 0; i < localExecutePasses.Length; i++)
+            {
+                if (passVariant.Skip[i]) continue;
+                if (Passes[localExecutePasses[i]].PassCategory != lastCategory)
+                {
+                    lastCategory = Passes[localExecutePasses[i]].PassCategory;
+                    groupCount++;
+                    categoryGroups[groupCount].X = localpassesToExecute;
+                    categoryGroups[groupCount].Y = 1;
+                }
+                else
+                {
+                    categoryGroups[groupCount].Y++;
+                }
+                passIndices[localpassesToExecute++] = i;
+            }
+            groupCount++;
+            Debug.Assert(passesToExecute == localpassesToExecute);
         }
 
-        private static void ExecuatePass(int index)
+        private static QuickDictionary<int, VkImageLayout, IntEqualityComparer> GetLocalBarrierTracker(RenderPass pass, InOutOp[] imageOps, BufferPool memoryPool)
         {
-            var pass = localExecutePass[index];
-            //if ((_category & pass.PassCategory) == 0 || DisabledPasses.Contains(pass.Name) || !pass.HasCommands(new(_frameInfo, VkCommandBuffer.Null))) return;
+            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker = new(imageOps.Length, memoryPool);
+            GetLocalBarrierTracker(pass,imageOps,memoryPool,ref localbarrierTracker);
+            return localbarrierTracker;
+        }
 
-            var commandBuffer = _frameInfo.CommandBuffer;// GraphicsDevice.GetSecondaryCommandBuffer();
-            //_secondaries[index] = (pass.Name, commandBuffer);
-            //GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, $"{pass.Name} Cmd Buffer");
+        private static void GetLocalBarrierTracker(RenderPass pass, InOutOp[] imageOps, BufferPool memoryPool, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker)
+        {
+            for (int i = 0; i < imageOps.Length; i++)
+            {
+                if (TryGetResource(pass.Attachments[i].AttachmentResourceName, out var rt))
+                {
+                    for (int j = 0; j < rt.Target.ImageCount; j++)
+                    {
+                        localbarrierTracker.Add(rt.Target.GetTexture(j).Hash, imageOps[i].ActualInputOp, memoryPool);
+                    }
+                }
+                else
+                {
+                    throw new KeyNotFoundException("Unable to find required render attachment resource!");
+                }
+            }
+        }
 
-            //GraphicsDevice.BeginSecondaryCommandBuffer(commandBuffer);
-            RendererFrameInfo frameInfo = _frameInfo;// new(_frameInfo,commandBuffer);
+        private static void ExecuatePass(RenderPass pass, InOutOp[] imageOps, RendererFrameInfo frameInfo)
+        {
+            var commandBuffer = frameInfo.CommandBuffer;
+
+            GraphicsDevice.BeginLabelCmd(commandBuffer, pass.Name);
+
+            Span<VkImageMemoryBarrier2> imageBarriers = stackalloc VkImageMemoryBarrier2[pass.ImageMemoryBarrierStackSize];
+            BufferPool bufferPool = Application.ThreadDispatcher.GetThreadMemoryPool(frameInfo.WorkerThreadIndex);
+
+            var localbarrierTracker = GetLocalBarrierTracker(pass, imageOps, bufferPool);
+
+
+            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, false);
+
+            MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
+
+            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localbarrierTracker);
+
+            imageBarriers.Clear();
+
+            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, true);
+
+            MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
+            localbarrierTracker.Dispose(bufferPool);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
+        }
+
+        private static void ExecuatePrimaryPerPass(RenderPass pass, InOutOp[] imageOps, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker, RendererFrameInfo frameInfo)
+        {
+            var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, pass.Name);
 
             Span<VkImageMemoryBarrier2> imageBarriers = stackalloc VkImageMemoryBarrier2[pass.ImageMemoryBarrierStackSize];
 
-            int imageBarrierCount = GetMemoryBarriers(pass, imageBarriers, false);
+            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, false);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
-            
-            pass.ExecuteFunc(frameInfo);
+
+            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localbarrierTracker);
 
             imageBarriers.Clear();
 
-            imageBarrierCount = GetMemoryBarriers(pass, imageBarriers, true);
+            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, true);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
-            
-            GraphicsDevice.EndLabelCmd(commandBuffer);
 
-            //GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer).CheckResult("Failed to end command buffer!");
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        private static int GetMemoryBarriers(RenderPass pass, Span<VkImageMemoryBarrier2> imageBarriers, bool output)
+        private static int GetMemoryBarriers(RenderPass pass, InOutOp[] imageOps, Span<VkImageMemoryBarrier2> imageBarriers, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker, bool output)
         {
             int imageBarrierCount = 0;
             for (int i = 0; i < pass.Attachments.Count; i++)
             {
                 var a = pass.Attachments[i];
-                var layout = output ? a.OutputOp : a.InputOp;
-                if (TryGetResource(a.AttachmentResourceName, out var resource) && layout != VkImageLayout.Undefined)
+                var layout = output ? imageOps[i].PostExecuteOp : imageOps[i].PreExecuteOp;
+                if (layout != VkImageLayout.Undefined && TryGetResource(a.AttachmentResourceName, out var resource))
                 {
-                    imageBarrierCount += resource.Target.GetImageLayoutBarrierAuto(imageBarriers.Slice(imageBarrierCount, resource.Target.ImageCount), layout);
-                    resource.Target.SetImageLayoutSilent(layout);
+                    imageBarrierCount += resource.Target.GetImageLayoutBarrierAuto(imageBarriers.Slice(imageBarrierCount, resource.Target.ImageCount), ref localbarrierTracker, layout);
+                    resource.Target.SetImageLayoutSilent(ref localbarrierTracker, layout);
                 }
             }
 
@@ -359,13 +632,22 @@ namespace VECS
                 }
                 RemovePasses.Clear();
             }
-            Passes.Sort((x,y)=>x.PassCategory.CompareTo(y.PassCategory));
+            Passes.Sort((x, y)
+                =>
+            {
+                var compare = y.PassCategory.CompareTo(x.PassCategory);
+                //if (compare == 0) return x.DependantPasses.Count.CompareTo(y.DependantPasses.Count);
+                return compare;
+            });
 
 
             ExecutionOrder = Compile(Passes);
             Recompile = false;
-            localExecutePass.TrimExcess();
-            localExecutePass.EnsureCapacity(ExecutionOrder.Count);
+
+            foreach (var item in _cachedExecutionVariants)
+            {
+                item.Value.Rebuild();
+            }
         }
 
         private static void SortExecution(List<int>[] dependents, bool[] visited, bool[] inStack, List<RenderPass> passes, List<int> executionOrder)

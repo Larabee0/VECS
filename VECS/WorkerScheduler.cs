@@ -7,15 +7,29 @@ using BepuUtilities.Memory;
 
 namespace VECS.Threading
 {
+    public readonly struct IntEqualityComparer : BepuUtilities.Collections.IEqualityComparerRef<int>
+    {
+        public readonly bool Equals(ref int a, ref int b)
+        {
+            return a == b;
+        }
+
+        public readonly int Hash(ref int item)
+        {
+            return item;
+        }
+    }
+
+
     /// <summary>
     /// This is a crude threadsafe reentrant IThreadDispatcher for bepu. it uses a slightly modified BepuUtilities ThreadDispatcher which is non-reentrant 
-    /// ThreadScheduler controls access to the ThreadDispatcher using AutoResetEvents and a concurrent queue to allow multiple threads to queue up work for the ThreadDispatcher
-    /// The ThreadScheduler thread waits for a trigger signal when the queue is empty, once triggered it will execute the queued work synchronously until the queue is empty
+    /// WorkerScheduler controls access to the ThreadDispatcher using AutoResetEvents and a concurrent queue to allow multiple threads to queue up work for the ThreadDispatcher
+    /// The WorkerScheduler thread waits for a trigger signal when the queue is empty, once triggered it will execute the queued work synchronously until the queue is empty
     /// 
-    /// Threads can schedule work that will blocked them until the ThreadScheduler has completed their scheduled WorkUint.
+    /// Threads can schedule work that will blocked them until the WorkerScheduler has completed their scheduled WorkUint.
     /// Threads can schedule work that returns an AutoResetEvent allowing them to continue and wait for it later or never wait.
     /// </summary>
-    public class ThreadScheduler : BepuUtilities.IThreadDispatcher, IDisposable
+    public class WorkerScheduler : BepuUtilities.IThreadDispatcher, IDisposable
     {
         public const int DEFAULT_WAIT_TIMEOUT = 60000; // 60000 Milieseconds == 60 seconds
 
@@ -33,28 +47,28 @@ namespace VECS.Threading
             }
         }
 
-        private readonly Thread _threadScheduler;
+        private readonly Thread _workerSchedulerThread;
 
         private readonly CancellationTokenSource _schedulerCancel;
 
-        private readonly ConcurrentQueue<WorkUnit> _tasksToSchedule = new();
+        private readonly ConcurrentQueue<WorkUnit> _workToSchedule = new();
         private readonly ConcurrentDictionary<int, AutoResetEvent> _callbackCache = new();
 
         private readonly AutoResetEvent _trigger = new(false);
-
+        private BufferPool _mainThreadBufferPool = new();
         private readonly ThreadDispatcher _threadDispatcher;
         public int ThreadCount => _threadDispatcher.ThreadCount;
 
-        public ThreadScheduler()
+        public WorkerScheduler()
         {
              _threadDispatcher = new(int.Max(1, Environment.ProcessorCount > 4 ? Environment.ProcessorCount - 2 : Environment.ProcessorCount - 1));
             _schedulerCancel = new();
-            _threadScheduler = new(SchedulerProcess)
+            _workerSchedulerThread = new(SchedulerProcess)
             {
                 IsBackground = true,
-                Name = "VECS Thread Scheduler"
+                Name = "VECS Worker Scheduler"
             };
-            _threadScheduler.Start(_schedulerCancel);
+            _workerSchedulerThread.Start(_schedulerCancel);
         }
 
         public void Dispose()
@@ -62,7 +76,7 @@ namespace VECS.Threading
             GC.SuppressFinalize(this);
             _schedulerCancel.Cancel();
             _trigger.Set();
-            _threadScheduler.Join();
+            _workerSchedulerThread.Join();
             _trigger.Dispose();
             foreach (var item in _callbackCache)
             {
@@ -70,16 +84,17 @@ namespace VECS.Threading
             }
             _callbackCache.Clear();
             _threadDispatcher.Dispose();
+
+            _mainThreadBufferPool.Clear();
             GC.ReRegisterForFinalize(this);
         }
 
         private void SchedulerProcess(object cancellationToken)
         {
             CancellationTokenSource cancel = (CancellationTokenSource)cancellationToken;
-            WorkUnit workUnit;
             while (!cancel.IsCancellationRequested)
             {
-                if(!_tasksToSchedule.TryDequeue(out workUnit))
+                if (!_workToSchedule.TryDequeue(out WorkUnit workUnit))
                 {
                     _trigger.WaitOne();
                     continue;
@@ -145,7 +160,7 @@ namespace VECS.Threading
         {
             if(!DispatchWorkersWaitLater(workerBody, maximumWorkerCount).WaitOne(DEFAULT_WAIT_TIMEOUT))
             {
-                throw new TimeoutException("Possible hang in the ThreadScheduler detected!");
+                throw new TimeoutException("Possible hang in the WorkerScheduler detected!");
             }
         }
 
@@ -157,7 +172,7 @@ namespace VECS.Threading
 #if DEBUG
             if (_threadDispatcher.ThreadIds.Contains(threadId))
             {
-                throw new InvalidOperationException($"Attempting to dispatch workers from a thread in the worker pool will lead to a deadlock in the ThreadScheduler");
+                throw new InvalidOperationException($"Attempting to dispatch workers from a thread in the worker pool will lead to a deadlock in the WorkerScheduler");
             }
 #endif
 
@@ -171,7 +186,7 @@ namespace VECS.Threading
                 waiter.Reset();
             }
 
-            _tasksToSchedule.Enqueue(new(maximumWorkerCount, workerBody, waiter));
+            _workToSchedule.Enqueue(new(maximumWorkerCount, workerBody, waiter));
             _trigger.Set();
             return waiter;
             
@@ -179,7 +194,7 @@ namespace VECS.Threading
 
         public BufferPool GetThreadMemoryPool(int workerIndex)
         {
-            return _threadDispatcher.GetThreadMemoryPool(workerIndex);
+            return workerIndex < 0 ? _mainThreadBufferPool : _threadDispatcher.GetThreadMemoryPool(workerIndex);
         }
     }
 
@@ -237,7 +252,7 @@ namespace VECS.Threading
                 {
                     Thread = new Thread(WorkerLoop) { 
                         IsBackground = true,
-                        Name = $"Worker Thead: {i}"
+                        Name = $"VECS Worker Thead: {i}"
                     },
                     Signal = new AutoResetEvent(initialState: false)
                 };

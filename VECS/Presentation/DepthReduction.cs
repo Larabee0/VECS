@@ -1,7 +1,9 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -71,7 +73,7 @@ namespace VECS
                 (
                     "ReduceDepthPyramid",
                     PassType.Compute,
-                    PassCategory.PreRendering,
+                    PassCategory.Opaque,
                     [
                         new RenderPassAttachmentUsageInfo(RenderGraph.MainDepthAttachment, VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo("DepthPryamidAttachment", VkImageLayout.General,VkImageLayout.ShaderReadOnlyOptimal)
@@ -85,7 +87,7 @@ namespace VECS
                 (
                     "ClearDepthPyramid",
                     PassType.Render,
-                    PassCategory.PreRendering,
+                    PassCategory.Opaque,
                     [
                         new RenderPassAttachmentUsageInfo("DepthPryamidAttachment", VkImageLayout.General,VkImageLayout.ShaderReadOnlyOptimal)
                     ], 
@@ -145,7 +147,7 @@ namespace VECS
                 createInfo.subresourceRange.levelCount = 1;
                 createInfo.subresourceRange.baseMipLevel = i;
                 GraphicsDevice.DeviceAPI.vkCreateImageView(createInfo, out _additionalViews[i]);
-                GraphicsDevice.SetObjectName(VkObjectType.ImageView, _additionalViews[i].Handle,$"DepthReductionAdd_{i}");
+                GraphicsDevice.SetObjectName(VkObjectType.ImageView, _additionalViews[i].Handle,$"DepthReduction_Mip_{i}");
                 _dstImages[i] = new VkDescriptorImageInfo()
                 {
                     imageLayout = VkImageLayout.General,
@@ -165,7 +167,7 @@ namespace VECS
             }
         }
 
-        public unsafe void ClearPyramid(RendererFrameInfo frameInfo)
+        public unsafe void ClearPyramid(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Clear Depth Pyramid");
             VkClearColorValue clearDepthStencilValue = new(0, 0, 0, 0);
@@ -178,7 +180,7 @@ namespace VECS
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 
-        private void ReduceDepth(RendererFrameInfo frameInfo)
+        private void ReduceDepth(RendererFrameInfo frameInfo,ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (!frameInfo.CullData.CullMode.HasFlag(CullModeFlags.Depth)) return;
 

@@ -19,6 +19,8 @@ namespace VECS
 
         protected int[] _shaderHashes;
 
+        public int ShaderStageCount => _shaderHashes.Length;
+
 #if DEBUG
         protected ShaderModule[] _shaders;
 #endif
@@ -249,6 +251,7 @@ namespace VECS
                 bool internalPreventStorageBufferAllocation = meshShaderSetIndex == setIndex || preventStorageBufferAllocation;
                 var setInfo = new DescriptorSetInfo(layout, setBindings, internalPreventStorageBufferAllocation, _uniformBufferSize, variantCount, meshShaderSetIndex == setIndex);
 
+                setInfo.SetDescriptorBufferDebugName($"DescriptorBuffer_{AssetName}_Set_{setIndex}");
                 _uniformBufferSize += setInfo.UnifromBufferSize;
                 _uniformBufferUsage |= setInfo.UniformBufferFlags;
                 _hasUniforms |= setInfo._uniformCount > 0;

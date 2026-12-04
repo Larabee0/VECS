@@ -1,8 +1,10 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -38,6 +40,7 @@ namespace VECS
             var geometryBuffer = new GPUBuffer<Vector2UInt>(1, VkBufferUsageFlags.StorageBuffer | VkBufferUsageFlags.TransferDst, false, false, true);
             _ = new GPUBufferAsset("OIT_Geometry", geometryBuffer);
             _geometry = new("OIT_Geometry", SwapChainBuffer.AliasGPUBuffer(geometryBuffer));
+            geometryBuffer.SetDebugName("OIT_Geometry");
             EngineBuffers.AddOrUpdateEngineBuffer(ShaderProperties.GeometrySBOId, _geometry);
 
             var alphaBlending = GraphicsPipelineConfigInfo.DefaultPipelineConfigInfo([], []);
@@ -58,7 +61,7 @@ namespace VECS
                     [
                         new RenderPassAttachmentUsageInfo(RenderGraph.MainDepthAttachment, VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo(RenderGraph.MainColourAttachment, VkImageLayout.ColorAttachmentOptimal, VkImageLayout.Undefined),
-                        new RenderPassAttachmentUsageInfo("DirectionalShadowAttachment", VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined),
+                        new RenderPassAttachmentUsageInfo("DirectionalShadowAttachments", VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo("PointLightShadowAttachments", VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo("SpotLightShadowAttachments", VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined),
                     ],
@@ -102,6 +105,7 @@ namespace VECS
                 _ = new GPUBufferAsset("OIT_Node_Linked_List", nodeLL);
                 _linkedList = new("OIT_Node_Linked_List", SwapChainBuffer.AliasGPUBuffer(nodeLL));
                 EngineBuffers.AddEngineBuffer(ShaderProperties.LinkedListSBOId, _linkedList);
+                nodeLL.SetDebugName("OIT_Node_Linked_List");
             }
             //else
             //{
@@ -131,15 +135,11 @@ namespace VECS
 
         private bool _headCleared = false;
 
-        private unsafe void TransparentPass(RendererFrameInfo frameInfo)
+        private void TransparentPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (_headCleared && _transparentQueue.CommandCount == 0) return;
             BeginOITTransparentPass(frameInfo, RenderGraph.GetResource(RenderGraph.MainDepthAttachment));
             EndOITTransparentPass(frameInfo, frameInfo.CommandBuffer);
-            //GraphicsDevice.DeviceAPI.vkCmdPipelineBarrier(frameInfo.CommandBuffer, VkPipelineStageFlags.ColorAttachmentOutput, VkPipelineStageFlags.FragmentShader, VkDependencyFlags.None, 0, null, 0, null, 0, null);
-
-            //GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
-
         }
 
         public unsafe void BeginOITTransparentPass(RendererFrameInfo frameInfo, RenderTarget depthTraget)
@@ -196,7 +196,7 @@ namespace VECS
 
             depthTraget.BeginRenderingMultiAttachment(commandBuffer, 1, [], depthTraget.GetAttachmentInfo(VkAttachmentLoadOp.Load));
 
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             if (_transparentQueue.CommandCount > 0)
             {
                 DrawBlob.Execute(_transparentQueue, frameInfo.CommandBuffer, 0, VkCullModeFlags.None);
@@ -232,7 +232,7 @@ namespace VECS
             MemoryBarrierHelper.MemoryBarrier(frameInfo.CommandBuffer, barrier);
 
             ActiveRenderer.StartForwardRendering(frameInfo, VkAttachmentLoadOp.Load);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
 
             OIT_Composite.Default().Bind(frameInfo);
 

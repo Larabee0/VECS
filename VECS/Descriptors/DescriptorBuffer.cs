@@ -114,12 +114,24 @@ namespace VECS
 
         }
 
+        private string _debugName;
+
+        public void SetDebugName(string name)
+        {
+            _debugName = name;
+            _descriptorBuffer.SetDebugName(name);
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe void ReAllocate(ulong instanceCount)
         {
             var old = _descriptorBuffer;
             old._hostPtr = null;
             _descriptorBuffer = new(instanceCount, _alignedLayoutSize, old.UsageFlags, true, true, false);
+            if (!string.IsNullOrEmpty(_debugName))
+            {
+                _descriptorBuffer.SetDebugName(_debugName);
+            }
             _maxSats = _descriptorBuffer.UInstanceCount32;
             GPUBufferExtensions.EnqueueForDisposal(old);
         }

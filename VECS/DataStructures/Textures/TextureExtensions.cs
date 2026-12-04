@@ -397,6 +397,7 @@ namespace VECS
         internal static void PlaybackSetLayoutCmds(VkCommandBuffer cmd)
         {
             if (_setLayoutCmdsQueue.IsEmpty) return;
+            GraphicsDevice.BeginLabelCmd(cmd, "Set Image Layouts");
             _setLayoutCmds.Clear();
             _setLayoutCmds.EnsureCapacity(_setLayoutCmdsQueue.Count);
             while (_setLayoutCmdsQueue.TryDequeue(out var layout))
@@ -415,6 +416,7 @@ namespace VECS
             }
 
             MemoryBarrierHelper.ImageMemoryBarrier(cmd, barriers);
+            GraphicsDevice.EndLabelCmd(cmd);
 
         }
         #endregion
@@ -430,9 +432,9 @@ namespace VECS
                 {
                     if (copyFromGPUNow)
                     {
-                        var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+                        var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
                         texture.CopyToBuffer(cmd.CommandBuffer, texture._hostBuffer);
-                        GraphicsDevice.EndSingleTimeMainPipe(cmd);
+                        GraphicsDevice.EndSingleTime(cmd);
                     }
                     else
                     {
@@ -450,6 +452,7 @@ namespace VECS
                 if (texture._hostBuffer.UsageFlags.HasFlag(VkBufferUsageFlags.TransferSrc | VkBufferUsageFlags.TransferDst) && texture.BufferInstanceSize == texture._hostBuffer.InstanceSize)
                 {
                     texture._hostBuffer.Reallocate(texture._vkBufferSizeRequirement / texture.BufferInstanceCount);
+                    texture._hostBuffer.SetDebugName($"{texture.AssetName}_Host_Buffer");
                     copyFromGPUNow = true;
                     createNewBuffer = false;
                 }
@@ -464,12 +467,13 @@ namespace VECS
             if (createNewBuffer || texture._hostBuffer == null)
             {
                 texture._hostBuffer = new(texture.BufferInstanceCount, (uint)texture.BufferInstanceSize, VkBufferUsageFlags.TransferSrc | VkBufferUsageFlags.TransferDst, true, false, false);
+                texture._hostBuffer.SetDebugName($"{texture.AssetName}_Host_Buffer");
             }
             if (copyFromGPUNow)
             {
-                var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+                var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
                 texture.CopyToBuffer(cmd.CommandBuffer, texture._hostBuffer);
-                GraphicsDevice.EndSingleTimeMainPipe(cmd);
+                GraphicsDevice.EndSingleTime(cmd);
             }
         }
 
@@ -510,7 +514,7 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void CopyFrombufferNow(this Texture texture, GPUBuffer buffer)
         {
-            var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+            var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
             bool hintRegenerateMipMaps = CopyFromBuffer(texture, cmd.CommandBuffer, buffer);
             if (hintRegenerateMipMaps && texture.MipMapCount > 1)
             {
@@ -521,11 +525,14 @@ namespace VECS
             {
                 Console.WriteLine("Skipped mipmaps regeneration for texture");
             }
-            GraphicsDevice.EndSingleTimeMainPipe(cmd);
+            GraphicsDevice.EndSingleTime(cmd);
         }
 
-        internal static void PlaybackCopyCmds(VkCommandBuffer cmd)
+        internal static void PlaybackCopyBufferToTexture(VkCommandBuffer commandBuffer)
         {
+            if (_copyBufferToTexture.IsEmpty) return;
+
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Buffers To Images");
             Span<VkBufferImageCopy> copyCmd = stackalloc VkBufferImageCopy[1];
             while (_copyBufferToTexture.TryDequeue(out var copy))
             {
@@ -535,17 +542,17 @@ namespace VECS
                 {
                     if (copy.CopyCmds != null)
                     {
-                        CopyBufferToTexture(copy.Texture, cmd, copy.Buffer, (uint)copy.CopyCmds.Length, copy.CopyCmds);
+                        CopyBufferToTexture(copy.Texture, commandBuffer, copy.Buffer, (uint)copy.CopyCmds.Length, copy.CopyCmds);
                     }
                     else
                     {
                         copyCmd[0] = copy.CopyCmd;
-                        CopyBufferToTexture(copy.Texture, cmd, copy.Buffer, 1, copyCmd);
+                        CopyBufferToTexture(copy.Texture, commandBuffer, copy.Buffer, 1, copyCmd);
                     }
                 }
                 else
                 {
-                    hintRegenerateMipMaps = CopyFromBuffer(copy.Texture, cmd, copy.Buffer, copy.Offsets, copy.Extents);
+                    hintRegenerateMipMaps = CopyFromBuffer(copy.Texture, commandBuffer, copy.Buffer, copy.Offsets, copy.Extents);
                 }
                 
                 if (!copy.DisallowMipMapRegen && hintRegenerateMipMaps && copy.Texture.MipMapCount > 1)
@@ -558,11 +565,20 @@ namespace VECS
                 }
             }
 
+            GraphicsDevice.EndLabelCmd(commandBuffer);
+        }
+
+        public static void PlaybackCopyTextureToBuffer(VkCommandBuffer commandBuffer)
+        {
+            if (_copyBufferToTexture.IsEmpty) return;
+
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Images To Buffers");
             while (_copyTextureToBuffer.TryDequeue(out var copy))
             {
                 if (copy.Buffer.IsDisposed || copy.Texture.IsDisposed) continue;
-                copy.Texture.CopyToBuffer(cmd, copy.Buffer);
+                copy.Texture.CopyToBuffer(commandBuffer, copy.Buffer);
             }
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
         internal static bool CopyFromBuffer(this Texture texture, VkCommandBuffer cmdBuffer, GPUBuffer buffer, ulong[] offsets = null, VkExtent3D[] extents = null)
@@ -843,12 +859,15 @@ namespace VECS
         #region MipMap Generation
         internal static void PlaybackMipmapGenCmds(VkCommandBuffer cmd)
         {
+            if (_regenMipMapsCmds.IsEmpty) return;
+            GraphicsDevice.BeginLabelCmd(cmd, "Image Mip Map Generation");
             while (_regenMipMapsCmds.TryDequeue(out var texture))
             {
                 if (texture.IsDisposed) continue;
                 Debug.Assert(texture.MipMapCount > 1, "Attempting regenerate mipmaps for texture with no mipmaps!");
                 texture.RegenerateMipMaps(cmd);
             }
+            GraphicsDevice.EndLabelCmd(cmd);
         }
 
         public static unsafe void GenerateMipMaps(this Texture2D texture, VkCommandBuffer cmd)
@@ -1274,6 +1293,22 @@ namespace VECS
             imageBlit.dstOffsets[1].z = 1;
 
             return imageBlit;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void PlaybackAllTextureCommand(VkCommandBuffer commandBuffer)
+        {
+            PlaybackCopyBufferToTexture(commandBuffer);
+            PlaybackCopyTextureToBuffer(commandBuffer);
+            PlaybackMipmapGenCmds(commandBuffer);
+            PlaybackSetLayoutCmds(commandBuffer);
+        }
+
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool AnyPendingTextureCommand()
+        {
+            return !_copyBufferToTexture.IsEmpty || !_copyTextureToBuffer.IsEmpty || !_regenMipMapsCmds.IsEmpty || !_setLayoutCmdsQueue.IsEmpty;
         }
     }
 }

@@ -194,19 +194,19 @@ namespace VECS
             
             
             PointLight(entityManager, new(-7, 1, 1), new(4, 0, 0, 1), _sphere);
-            // PointLight(entityManager, new(10, 1f, 0), new(1, 0, 0, 1), _sphere);
-            // 
-            // PointLight(entityManager, new(8, 1, 0), new(0, 1, 0, 1), _sphere);
-            // PointLight(entityManager, new(-8, 1, 0), new(0, 1, 0, 1), _sphere);
-            // 
-            // PointLight(entityManager, new(6, 1, 0), new(0, 0, 1, 1), _sphere);
-            // PointLight(entityManager, new(-6, 1, 0), new(0, 0, 1, 1), _sphere);
-            // 
-            // PointLight(entityManager, new(4, 1, 0), new(1, 1, 0, 1), _sphere);
-            // PointLight(entityManager, new(-4, 1, 0), new(1, 1, 0, 1), _sphere);
-            // 
-            // PointLight(entityManager, new(2, 1, 0), new(0, 1, 1, 1), _sphere);
-            // PointLight(entityManager, new(-2, 1, 0), new(0, 1, 1, 1), _sphere);
+            //PointLight(entityManager, new(10, 1f, 0), new(1, 0, 0, 1), _sphere);
+            
+            //PointLight(entityManager, new(8, 1, 0), new(0, 1, 0, 1), _sphere);
+            //PointLight(entityManager, new(-8, 1, 0), new(0, 1, 0, 1), _sphere);
+            //
+            //PointLight(entityManager, new(6, 1, 0), new(0, 0, 1, 1), _sphere);
+            //PointLight(entityManager, new(-6, 1, 0), new(0, 0, 1, 1), _sphere);
+            //
+            //PointLight(entityManager, new(4, 1, 0), new(1, 1, 0, 1), _sphere);
+            //PointLight(entityManager, new(-4, 1, 0), new(1, 1, 0, 1), _sphere);
+            //
+            //PointLight(entityManager, new(2, 1, 0), new(0, 1, 1, 1), _sphere);
+            //PointLight(entityManager, new(-2, 1, 0), new(0, 1, 1, 1), _sphere);
 
         }
 
@@ -238,19 +238,22 @@ namespace VECS
 
             entityManager.AddComponent<MainColour>(pointLight, new() { Value = diffuse });
 
-            MaterialProvider material;
-            if (GraphicsDevice.MeshShading)
+            if (material == null)
             {
-                material = new("PointLightUnlit", EnginePipes.DepthOnly.Create("Unlit"), EnginePipes.MeshDepthOnly.Default(), EnginePipes.Unlit.Default());
-            }
-            else
-            {
-                material = new("PointLightUnlit", EnginePipes.DepthOnly.Create("Unlit"),  EnginePipes.Unlit.Default());
+                if (GraphicsDevice.MeshShading)
+                {
+                    material = new("PointLightUnlit", EnginePipes.DepthOnly.Default(), EnginePipes.MeshDepthOnly.Default(), EnginePipes.Unlit.Default());
+                }
+                else
+                {
+                    material = new("PointLightUnlit", EnginePipes.DepthOnly.Default(), EnginePipes.Unlit.Default());
+                }
+                AssetDataBase<MaterialProvider>.Add(material);
             }
             AddRenderMeshComponents(pointLight, EnginePipes.Unlit.Default(), 0, subMesh, entityManager, RenderLayer.Default);
-            AssetDataBase<MaterialProvider>.Add(material);
             entityManager.AddComponent(pointLight, new MaterialProviderComponent() { Value = material.Hash, LayerFlags = RenderLayer.Default  });
         }
+        static MaterialProvider material;
 
         private static void ShadowDebug()
         {

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using VECS.ECS.Presentation;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -20,21 +21,23 @@ namespace VECS
     public readonly struct RendererFrameInfo
     {
         public readonly int TargetCamera;
+        public readonly int WorkerThreadIndex;
         public readonly float DeltaTime;
 
         public readonly VkCommandBuffer CommandBuffer;
         public readonly CullData CullData;
         public readonly LightingInfo LightingInfo;
 
-        public readonly VkRect2D OutputRect;
+        public readonly CameraOutput CameraInfo;
         public readonly Vector2UInt DepthPyramidSize;
+        public readonly VkRect2D OutputRect => CameraInfo.Scissor;
 
         public RendererFrameInfo(
             int mainCamera,
             float deltaTime,
             VkCommandBuffer commandBuffer,
             CullData cullData,
-            LightingInfo lightingInfo)
+            LightingInfo lightingInfo, int workerThreadIndex = -1)
         {
             TargetCamera = mainCamera;
             DeltaTime = deltaTime;
@@ -43,9 +46,10 @@ namespace VECS
             CullData = cullData;
             LightingInfo = lightingInfo;
 
+            WorkerThreadIndex = workerThreadIndex;
         }
 
-        public RendererFrameInfo(RendererFrameInfo frameInfo, VkRect2D outputRect)
+        public RendererFrameInfo(RendererFrameInfo frameInfo, CameraOutput cameraInfo, int workerThreadIndex = -1)
         {
             TargetCamera = frameInfo.TargetCamera;
             DeltaTime = frameInfo.DeltaTime;
@@ -53,15 +57,27 @@ namespace VECS
             CommandBuffer = frameInfo.CommandBuffer;
             CullData = frameInfo.CullData;
             LightingInfo = frameInfo.LightingInfo;
-            OutputRect = outputRect;
-            DepthPyramidSize = new(DepthReduction.PreviousPow2(outputRect.extent.width), DepthReduction.PreviousPow2(outputRect.extent.height));
+            CameraInfo = cameraInfo;
+            DepthPyramidSize = new(DepthReduction.PreviousPow2(OutputRect.extent.width), DepthReduction.PreviousPow2(OutputRect.extent.height));
             var tex = EngineTextures.TryGetTexture(ShaderProperties.DepthPyramidId).First;
             Vector2 scale = (Vector2)DepthPyramidSize / new Vector2(tex.Width, tex.Height);
             CullData.Pyramid = new Vector4(DepthPyramidSize.X, DepthPyramidSize.Y, scale.X, scale.Y);
-
+            WorkerThreadIndex = workerThreadIndex;
 
         }
 
+        public RendererFrameInfo(RendererFrameInfo frameInfo, VkCommandBuffer commandBuffer, int workerThreadIndex)
+        {
+            TargetCamera = frameInfo.TargetCamera;
+            DeltaTime = frameInfo.DeltaTime;
+
+            CommandBuffer = commandBuffer;
+            CullData = frameInfo.CullData;
+            LightingInfo = frameInfo.LightingInfo;
+            CameraInfo = frameInfo.CameraInfo;
+            DepthPyramidSize = frameInfo.DepthPyramidSize;
+            WorkerThreadIndex = workerThreadIndex;
+        }
         public RendererFrameInfo(RendererFrameInfo frameInfo, VkCommandBuffer commandBuffer)
         {
             TargetCamera = frameInfo.TargetCamera;
@@ -70,8 +86,9 @@ namespace VECS
             CommandBuffer = commandBuffer;
             CullData = frameInfo.CullData;
             LightingInfo = frameInfo.LightingInfo;
-            OutputRect = frameInfo.OutputRect;
+            CameraInfo = frameInfo.CameraInfo;
             DepthPyramidSize = frameInfo.DepthPyramidSize;
+            WorkerThreadIndex = frameInfo.WorkerThreadIndex;
         }
 
         public static bool operator ==(RendererFrameInfo left, RendererFrameInfo right)

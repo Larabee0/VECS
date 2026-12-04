@@ -310,18 +310,29 @@ namespace VECS.UI
             {
                 return;
             }
-            
-            _vertexBuffer ??= new SwapChainBuffer((uint)sizeof(ImDrawVert), vertexCount, VkBufferUsageFlags.VertexBuffer, true);
-            _indexBuffer ??= new SwapChainBuffer(sizeof(ushort), indexCount, VkBufferUsageFlags.IndexBuffer, true);
+
+            if (_vertexBuffer == null)
+            {
+                _vertexBuffer = new SwapChainBuffer((uint)sizeof(ImDrawVert), vertexCount, VkBufferUsageFlags.VertexBuffer, true);
+                _vertexBuffer.SetDebugName("IMGUI_Vertex_Buffer");
+            }
+
+            if (_vertexBuffer == null)
+            {
+                _indexBuffer = new SwapChainBuffer(sizeof(ushort), indexCount, VkBufferUsageFlags.IndexBuffer, true);
+                _indexBuffer.SetDebugName("IMGUI_Index_Buffer");
+            }
 
             if(_vertexBuffer.InstanceCount < vertexCount)
             {
                 _vertexBuffer.Realloc(vertexCount);
+                _vertexBuffer.SetDebugName("IMGUI_Vertex_Buffer");
             }
 
             if (_vertexBuffer.InstanceCount < indexCount)
             {
                 _indexBuffer.Realloc(indexCount);
+                _indexBuffer.SetDebugName("IMGUI_Index_Buffer");
             }
 
             ImDrawVert* ptr_vertex = (ImDrawVert*)_vertexBuffer.HostPtr;
@@ -339,7 +350,7 @@ namespace VECS.UI
             _indexBuffer.SetUsedInstanceCount(indexCount);
         }
 
-        public unsafe void Draw(RendererFrameInfo frameInfo)
+        public unsafe bool Draw(RendererFrameInfo frameInfo)
         {
             if (_blitVariant == null)
             {
@@ -360,8 +371,9 @@ namespace VECS.UI
                     _cleared = true;
                     _outputTarget.ClearAttachment(frameInfo.CommandBuffer);
                 }
-                return;
+                return false;
             }
+            GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "IMGUI Render");
             _cleared = false;
 
             var io = ImGui.GetIO();
@@ -420,11 +432,14 @@ namespace VECS.UI
                 vertexOffset += cmd_list.VtxBuffer.Size;
             }
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(frameInfo.CommandBuffer);
+            GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
             _context = ImGui.GetCurrentContext();
+            return true;
         }
 
         public unsafe void OverlayToActiveTarget(RendererFrameInfo frameInfo, RenderTarget renderTarget)
         {
+            GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "IMGUI Overlay");
             _outputTarget.Target.First.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
 
             var targetLayout = renderTarget.CurrentLayout;
@@ -459,6 +474,7 @@ namespace VECS.UI
 
 
             renderTarget.Target.First.SetImageLayoutAuto(frameInfo.CommandBuffer, targetLayout);
+            GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 
         public void BlitToImage(VkCommandBuffer commandBuffer, VkImage dst, int dstWidth, int dstHeight, VkImageAspectFlags dstAspectMask)

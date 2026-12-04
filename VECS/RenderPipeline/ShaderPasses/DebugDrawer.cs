@@ -1,10 +1,13 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -107,7 +110,7 @@ namespace VECS
             return _lineQueue.Count != 0 || _wireCubes.Count != 0 || _wireSpheres.Count != 0 || _fustrums.Count != 0;
         }
 
-        private void DebugPass(RendererFrameInfo frameInfo)
+        private void DebugPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             LinePass(frameInfo);
             WireCubesPass(frameInfo);
@@ -147,6 +150,8 @@ namespace VECS
                 {
                     _matrices.Realloc((uint)drawCount);
                     _colours.Realloc((uint)drawCount);
+                    _matrices.SetDebugName("DebugDrawer_Transforms");
+                    _colours.SetDebugName("DebugDrawer_Colours");
                 }
             }
             _drawIndex = 0;

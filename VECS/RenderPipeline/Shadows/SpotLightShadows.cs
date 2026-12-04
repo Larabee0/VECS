@@ -1,7 +1,10 @@
-﻿using System;
+﻿//#define ParallelSL
+using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -34,7 +37,7 @@ namespace VECS
             }
 
             RenderGraph.AddResource("SpotLightShadowAttachments", new(_shadowDepthTextures, RenderTargetType.Depth, new(1, 0), -1));
-            RenderGraph.AddPass(new("SpotLightShadows", PassType.Render, PassCategory.FixedMap, [new RenderPassAttachmentUsageInfo("SpotLightShadowAttachments", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)], SpotLightPass, SLUpdate));
+            RenderGraph.AddPass(new("SpotLightShadows", PassType.Render, PassCategory.GlobalMap, [new RenderPassAttachmentUsageInfo("SpotLightShadowAttachments", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)], SpotLightPass, SLUpdate));
         }
 
         private bool SLUpdate(RendererFrameInfo frameInfo)
@@ -47,24 +50,59 @@ namespace VECS
             return ClearShadow.Count > 0 || UpdateShadow.Count > 0;
         }
 
-        private void SpotLightPass(RendererFrameInfo frameInfo)
+        private unsafe void SpotLightPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             var hostBuffer = (SwapChainBuffer<SpotLightUniform>)EngineBuffers.TryGetBuffer(ShaderProperties.SpotLightsBufferId);
             GPUBufferExtensions.WriteFromHostDelayed(hostBuffer, Presenter.FrameIndex);
 
             while (ClearShadow.TryDequeue(out var shadowIndex))
             {
-                ClearImage(frameInfo, shadowIndex);
+                ClearImage(frameInfo, shadowIndex, barrierTracker);
             }
-
+            int shadowPassCount = UpdateShadow.Count;
+            SpotLightPassInfo* shadowPasses = stackalloc SpotLightPassInfo[UpdateShadow.Count];
+            int i = 0;
             while (UpdateShadow.TryDequeue(out var shadowIndex))
             {
-                GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, $"Render Shadow {shadowIndex}");
-                SpotLightShadowPass(frameInfo, shadowIndex, hostBuffer.HostBuffer[shadowIndex]);
+                shadowPasses[i++] = new(shadowIndex, hostBuffer.HostBuffer[shadowIndex]);
+            }
+
+            if (shadowPassCount > 0)
+            {
+                GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, $"Render Spotlight Shadows");
+#if ParallelSL
+                VkCommandBuffer* secondaries = stackalloc VkCommandBuffer[shadowPassCount];
+                Application.ParallelForWaitNow(shadowPassCount, (i) =>
+                {
+                    VkCommandBuffer secondary = GraphicsDevice.GetSecondaryCommandBuffer();
+
+                    GraphicsDevice.BeginSecondaryCommandBuffer(secondary);
+                    SpotLightShadowPass(secondary, shadowPasses[i]);
+                    GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondary);
+                    secondaries[i] = secondary;
+                });
+                GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer, (uint)shadowPassCount, secondaries);
+#else
+                for (int j = 0; j < shadowPassCount; j++)
+                {
+                    SpotLightShadowPass(frameInfo.CommandBuffer, shadowPasses[i]);
+                }
+#endif
                 GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
             }
         }
 
+        private struct SpotLightPassInfo
+        {
+            public int Index;
+            public SpotLightUniform SpotLightInfo;
+
+            public SpotLightPassInfo(int index, SpotLightUniform spotLight)
+            {
+                Index = index;
+                SpotLightInfo = spotLight;
+            }
+        }
         private static Texture2D CreateShadowMap(int index, int size)
         {
             Texture2D depthImage = new(
@@ -98,7 +136,7 @@ namespace VECS
         public static Matrix4x4 GetSpaceMatrix(SpotLightUniform spotLight, out float nearPlane, out Matrix4x4 lightView, out Matrix4x4 lightProj)
         {
             const float near_plane = 0.01f;
-            float far_plane = spotLight.Range;
+            float far_plane = spotLight.FarPlane;
 
             var lightDir = spotLight.Direction.AsVector3();
             var lightPos = spotLight.Position.AsVector3();
@@ -115,7 +153,6 @@ namespace VECS
                 lightView = Matrix4x4.CreateLookAt(lightPos, shadowFocus, new(0, 0, 1));
             }
 
-
             nearPlane = near_plane;
             return lightView * lightProj;
         }
@@ -130,33 +167,32 @@ namespace VECS
             }
         }
 
-        public void SpotLightShadowPass(in RendererFrameInfo frameInfo, int textureIndex, SpotLightUniform spotLight)
+        private void SpotLightShadowPass(in VkCommandBuffer commandBuffer, SpotLightPassInfo passInfo)
         {
-            Texture2D texture = (Texture2D)_shadowDepthTextures.GetTexture(textureIndex);
+            GraphicsDevice.BeginLabelCmd(commandBuffer, $"Spot light: {passInfo.Index}");
+            Texture2D texture = (Texture2D)_shadowDepthTextures.GetTexture(passInfo.Index);
 
             var mats = EngineBuffers.TryGetBuffer(matsPropertyId);
 
-            mats.UnsafeSet(textureIndex, GetSpaceMatrix(spotLight, out var _, out var _, out var _));
+            mats.UnsafeSet(passInfo.Index, GetSpaceMatrix(passInfo.SpotLightInfo, out var _, out var _, out var _));
 
-            GetSpaceMatrix(spotLight, out var near, out var view, out var proj);
+            GetSpaceMatrix(passInfo.SpotLightInfo, out var near, out var view, out var proj);
             CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, near, proj, view)
             {
                 ProjectionSelect = SPOT_SHADOWS_PUSH_CONSTANT_INDEX,
-                ProjectionOffset = (ushort)textureIndex,
+                ProjectionOffset = (ushort)passInfo.Index,
                 LayerCount = 1
             };
 
-            CullShadow(frameInfo.CommandBuffer, depthBufferCullInfo);
-            GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Depth Pass");
-            BeginShadowPass(frameInfo.CommandBuffer, texture._imageView,(uint)texture.Width);
+            CullShadow(commandBuffer, depthBufferCullInfo);
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass");
+            BeginShadowPass(commandBuffer, texture._imageView, (uint)texture.Width);
 
-            _depthOnly.PushConstants.SetPushConstantInt(Matrix_Start_Index_PushConstantId, SPOT_SHADOWS_PUSH_CONSTANT_INDEX, textureIndex);
-            _depthOnlyAlphaClipping.PushConstants.SetPushConstantInt(Matrix_Start_Index_PushConstantId, SPOT_SHADOWS_PUSH_CONSTANT_INDEX, textureIndex);
+            DrawDepthOnly(commandBuffer, SPOT_SHADOWS_PUSH_CONSTANT_INDEX, VkCullModeFlags.Front);
 
-            DrawDepthOnly(frameInfo.CommandBuffer,SPOT_SHADOWS_PUSH_CONSTANT_INDEX,VkCullModeFlags.Front);
-
-            GraphicsDevice.DeviceAPI.vkCmdEndRendering(frameInfo.CommandBuffer);
-            GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
+            GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
     }
 }

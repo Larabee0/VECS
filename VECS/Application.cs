@@ -20,7 +20,7 @@ namespace VECS
         public static Application Instance { get; private set; }
         private static bool running = true;
 
-        private static uint _targetFrameRate =   uint.MaxValue; //20;// 
+        private static uint _targetFrameRate = uint.MaxValue; //20;// 
         private static double _targetFrameTime;
         private double _frameStart;
 
@@ -45,9 +45,9 @@ namespace VECS
         private readonly Presenter _presenter;
 
         private static World _mainWorld;
-        private static ThreadScheduler _threadDispatcher;
+        private static WorkerScheduler _threadDispatcher;
 
-        public static ThreadScheduler ThreadDispatcher => _threadDispatcher;
+        public static WorkerScheduler ThreadDispatcher => _threadDispatcher;
 
         public Action PreOnCreate;
         public Action PostOnCreate;
@@ -65,6 +65,7 @@ namespace VECS
 
         public Application()
         {
+            Thread.CurrentThread.Name = "VECS Main Thread";
             var sw = Stopwatch.StartNew();
             _persistentDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             _persistentDataPath = Path.Combine(_persistentDataPath, Bootstrap.ProjectName);
@@ -80,6 +81,8 @@ namespace VECS
             SDL3WindowManager.Init();
             _mainAppWindow = SDL3WindowManager.CreateNewWindow("VECS", Width, Height);
             GraphicsDevice.Initialise(_mainAppWindow);
+            EngineTextures.Init();
+            EngineBuffers.Init();
             MeshLoader.BackGroundPreLoad();
             ShaderModule.LoadAllShaders();
             SDL3WindowManager.CheckLoadedPresentMode();

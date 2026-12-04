@@ -12,23 +12,23 @@ namespace VECS
     {
         private const VkBufferUsageFlags BufferUsageFlags = VkBufferUsageFlags.StorageBuffer;
 
-        internal readonly static SwapChainBuffer<CameraData> CameraDataBuffer;
+        internal static SwapChainBuffer<CameraData> CameraDataBuffer;
 
 
-        private readonly static SwapChainBuffer LightingInfoBuffer;
-        internal readonly static SwapChainBuffer<DirectionalLightShadowUniform> DirectionalLightShadowBuffer;
-        internal readonly static SwapChainBuffer<DirectionalLightUniform> DirectionalLightBuffer;
-        internal readonly static SwapChainBuffer<PointLightUniform> PointLightBuffer;
-        internal readonly static SwapChainBuffer<SpotLightUniform> SpotLightBuffer;
+        private static SwapChainBuffer LightingInfoBuffer;
+        internal static SwapChainBuffer<DirectionalLightShadowUniform> DirectionalLightShadowBuffer;
+        internal static SwapChainBuffer<DirectionalLightUniform> DirectionalLightBuffer;
+        internal static SwapChainBuffer<PointLightUniform> PointLightBuffer;
+        internal static SwapChainBuffer<SpotLightUniform> SpotLightBuffer;
 
 
-        internal readonly static SwapChainBuffer<CubeReflectionUniform> CubeRelfectionBuffer;
+        internal static SwapChainBuffer<CubeReflectionUniform> CubeRelfectionBuffer;
 
-        internal readonly static SwapChainBuffer<Matrix4x4> DirectionalLightMatsBuffer;
-        internal readonly static SwapChainBuffer<Matrix4x4> PointLightMatsBuffer;
-        internal readonly static SwapChainBuffer<Matrix4x4> SpotLightMatsBuffer;
-        internal readonly static SwapChainBuffer<Matrix4x4> TetrahedronPointLightMatsBuffer;
-        internal readonly static SwapChainBuffer<Vector4> TetrahedronPointLightPlanesBuffer;
+        internal static SwapChainBuffer<Matrix4x4> DirectionalLightMatsBuffer;
+        internal static SwapChainBuffer<Matrix4x4> PointLightMatsBuffer;
+        internal static SwapChainBuffer<Matrix4x4> SpotLightMatsBuffer;
+        internal static SwapChainBuffer<Matrix4x4> TetrahedronPointLightMatsBuffer;
+        internal static SwapChainBuffer<Vector4> TetrahedronPointLightPlanesBuffer;
 
         internal readonly static ConcurrentDictionary<int, SwapChainBuffer> _engineBuffers = new();
 
@@ -75,7 +75,7 @@ namespace VECS
             }
         }
 
-        static unsafe EngineBuffers()
+        public static unsafe void Init()
         {
             CameraDataBuffer = new(Presenter.MAX_CAMERAS * 20, BufferUsageFlags, true);
 

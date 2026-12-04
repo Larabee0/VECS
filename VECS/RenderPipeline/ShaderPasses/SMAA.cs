@@ -1,8 +1,11 @@
 ﻿using BCnEncoder.Shared.ImageFiles;
+using BepuUtilities.Collections;
+using BepuUtilities.Memory;
 using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -41,7 +44,7 @@ namespace VECS
             var ktxFile = KtxFile.Load(fileStream);
             fileStream.Close();
             
-            var tex = new Texture2D(Path.GetFileNameWithoutExtension(filePath), (int)ktxFile.header.PixelWidth, (int)ktxFile.header.PixelHeight, ktxFile.header.GlInternalFormat.GetVkFormat(), VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, false);
+            var tex = new Texture2D($"SMAA_{Path.GetFileNameWithoutExtension(filePath)}", (int)ktxFile.header.PixelWidth, (int)ktxFile.header.PixelHeight, ktxFile.header.GlInternalFormat.GetVkFormat(), VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, false);
 
             tex.CopyFromArray(ktxFile.MipMaps[0].Faces[0].Data);
 
@@ -181,12 +184,13 @@ namespace VECS
 
         }
 
-        private void SMAAPass(RendererFrameInfo frameInfo)
+        private void SMAAPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
-            EdgeDetectionPass(frameInfo);
-            BlendWeightCalculation(frameInfo);
-            OutputBlending(frameInfo);
+            EdgeDetectionPass(frameInfo, ref barrierTracker);
+            BlendWeightCalculation(frameInfo, ref barrierTracker);
+            OutputBlending(frameInfo, ref barrierTracker);
         }
+
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetScreenSize(int width, int height)
@@ -236,10 +240,10 @@ namespace VECS
         private unsafe void OutputBlendWeights( RendererFrameInfo frameInfo)
         {
             var deferred = (DeferredRenderer)ActiveRenderer;
-            deferred.StartForwardRendering(frameInfo.CommandBuffer, VkAttachmentLoadOp.Clear,true);
+            deferred.StartForwardRendering(frameInfo.CommandBuffer,frameInfo.CameraInfo, VkAttachmentLoadOp.Clear,true);
 
             BlitBlendTarget.Bind(frameInfo);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);
 
             deferred.EndForwardRendering(frameInfo);
@@ -250,48 +254,48 @@ namespace VECS
             ActiveRenderer.StartForwardRendering(frameInfo, VkAttachmentLoadOp.Clear);
 
             BlitEdgeTarget.Bind(frameInfo);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);
 
             ActiveRenderer.EndForwardRendering(frameInfo);
         }
 #endif
 
-        private void OutputBlending(RendererFrameInfo frameInfo)
+        private void OutputBlending(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Output Blend");
-            BlendTarget.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            BlendTarget.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, ref barrierTracker, VkImageLayout.ShaderReadOnlyOptimal);
             PostProcessingAttachment.BeginRenderingOnlyAttachment(frameInfo.CommandBuffer);
             NeighbourhoodBlending.Bind(frameInfo);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(frameInfo.CommandBuffer);
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 
-        private void BlendWeightCalculation(RendererFrameInfo frameInfo)
+        private void BlendWeightCalculation(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Blend Weight Calculation");
-            EdgeTarget.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            EdgeTarget.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, ref barrierTracker, VkImageLayout.ShaderReadOnlyOptimal);
             BlendTarget.BeginRenderingOnlyAttachment(frameInfo.CommandBuffer);
             BlendWeightCalc.Bind(frameInfo);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(frameInfo.CommandBuffer);
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 
-        private void EdgeDetectionPass(RendererFrameInfo frameInfo)
+        private void EdgeDetectionPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Edge Detection");
             SetScreenSize(frameInfo.OutputRect.extent.height, frameInfo.OutputRect.extent.width);
 
             ActiveRenderer.BlitFromMainColour(frameInfo.CommandBuffer, frameInfo.OutputRect, ColourSrc.VkImage, frameInfo.OutputRect, VkImageAspectFlags.Color);
-            ColourSrc.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            ColourSrc.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, ref barrierTracker, VkImageLayout.ShaderReadOnlyOptimal);
 
             EdgeTarget.BeginRenderingOnlyAttachment(frameInfo.CommandBuffer);
             EdgeDetection.Bind(frameInfo);
-            Presenter.SetToCurrentCameraViewportScissor(frameInfo.CommandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(frameInfo.CommandBuffer);
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);

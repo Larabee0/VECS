@@ -142,6 +142,7 @@ namespace VECS
             ulong totalSize = metaFile.KtxFiles[0].GetTotalSize();
 
             GPUBuffer gpuBuffer = new(1, totalSize, VkBufferUsageFlags.TransferSrc, true, true, false);
+            gpuBuffer.SetDebugName($"{AssetName}_CUBEMAP_Staging_Buffer");
 
             fixed (byte* data = metaFile.KtxFiles[0].GetAllTextureDataMipMajor())
             {

@@ -9,17 +9,17 @@ namespace VECS
 {
     public static class EngineTextures
     {
-        public readonly static Texture2D MissingTexture;
-        public readonly static Texture2D Zeroed;
-        public readonly static Texture2D Black;
-        public readonly static Texture2D Gray;
-        public readonly static Texture2D Normal;
-        public readonly static Texture2D Red;
-        public readonly static Texture2D White;
+        public static Texture2D MissingTexture;
+        public static Texture2D Zeroed;
+        public static Texture2D Black;
+        public static Texture2D Gray;
+        public static Texture2D Normal;
+        public static Texture2D Red;
+        public static Texture2D White;
 
         private readonly static ConcurrentDictionary<int, ITextureProvider> _engineTextures = new();
 
-        static EngineTextures()
+        public static void Init()
         {
             Colour[] copyFrom = new Colour[4 * 4];
             Array.Fill(copyFrom, Colour.Black);

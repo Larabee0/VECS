@@ -1,8 +1,10 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -88,7 +90,7 @@ namespace VECS
 
             _shadowDepthTextures.First.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.LateFragmentTests);
 
-            RenderGraph.AddPass(new("TetrahedronPointShadows", PassType.Render, PassCategory.FixedMap, [new("TetrahedronShadowAttachment", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined)], ShadowPass));
+            RenderGraph.AddPass(new("TetrahedronPointShadows", PassType.Render, PassCategory.GlobalMap, [new("TetrahedronShadowAttachment", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined)], ShadowPass));
 
             _blit = EnginePipes.Blit.Create("TerahedronDebug");
             _tile_debug_visualiser = ComputePipeline.GetOrCreate("tile_shadow_debug.comp").Default();
@@ -152,7 +154,7 @@ namespace VECS
         private Vector4 D_CP_1;
         private Vector4 D_CP_2;
 
-        private void DebugPass(RendererFrameInfo frameInfo)
+        private void DebugPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             Span<Vector4> clippingPlanes = ((SwapChainBuffer<Vector4>)EngineBuffers.TryGetBuffer(TetraHedronPLPlanesId)).HostBuffer;
 
@@ -218,7 +220,7 @@ namespace VECS
             Presenter.Instance.Renderer.EndForwardRendering(frameInfo);
         }
 
-        private void ShadowPass(RendererFrameInfo frameInfo)
+        private void ShadowPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (ReassignTextures)
             {

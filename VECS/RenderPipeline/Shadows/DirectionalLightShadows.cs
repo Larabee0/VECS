@@ -1,4 +1,5 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -17,7 +19,7 @@ namespace VECS
         public const int MAX_CASCADE_COUNT = 4;
         public const float CASCADE_SPLIT_LAMBDA = 0.95f;
 
-        private readonly static bool MULTI_THREADED = true;
+        private readonly static bool MULTI_THREADED = false;
         private readonly static bool ALLOW_SECONDARY_CMD_BUFFERS = false;
 
         public static readonly int matsPropertyId = ShaderProperties.DirShadowMatsId;
@@ -54,7 +56,20 @@ namespace VECS
 
             RenderGraph.AddResource("DirectionalShadowAttachments", new(_shadowDepthTextures, RenderTargetType.Depth, new(1, 0), -1));
 
-            RenderGraph.AddPass(new("DirectionalLightShadows", PassType.Render, PassCategory.PreRendering, [new RenderPassAttachmentUsageInfo("DirectionalShadowAttachments", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)], ShadowPass, AnyShadows));
+            RenderGraph.AddPass(new(
+                "DirectionalLightShadows",
+                PassType.Render,
+                PassCategory.PreRendering,
+                [
+                    new RenderPassAttachmentUsageInfo(
+                        "DirectionalShadowAttachments",
+                        VkImageLayout.DepthAttachmentOptimal,
+                        VkImageLayout.ShaderReadOnlyOptimal
+                    )
+                ],
+                ShadowPass,
+                AnyShadows
+            ));
 
         }
 
@@ -69,7 +84,7 @@ namespace VECS
             return true;
         }
 
-        private void ShadowPass(RendererFrameInfo frameInfo)
+        private void ShadowPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             var hostBuffer = (SwapChainBuffer<DirectionalLightShadowUniform>)EngineBuffers.TryGetBuffer(ShaderProperties.DirectionalLightShadowBufferId);
             GPUBufferExtensions.WriteFromHostDelayed(hostBuffer, Presenter.FrameIndex);
@@ -77,7 +92,7 @@ namespace VECS
             if (Clear)
             {
                 GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Clear Shadow");
-                ClearImage(frameInfo, 0);
+                ClearImage(frameInfo, 0, barrierTracker);
                 GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
             }
             else
@@ -287,6 +302,7 @@ namespace VECS
                                 {
                                     secondaries[i] = GraphicsDevice.GetSecondaryCommandBuffer();
                                     GraphicsDevice.BeginSecondaryCommandBuffer(secondaries[i]);
+                                    GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, secondaries[i].Handle, $"Secondary_Cmd_Dir_Shadow_Cascade_{i}");
                                     SinglePass(i, cameraOffset, renderScale, secondaries[i], arrayTex);
                                     GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondaries[i]);
                                 }
@@ -297,6 +313,7 @@ namespace VECS
                                 {
                                     secondaries[i] = GraphicsDevice.GetSecondaryCommandBuffer();
                                     GraphicsDevice.BeginSecondaryCommandBuffer(secondaries[i]);
+                                    GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, secondaries[i].Handle, $"Secondary_Cmd_Dir_Shadow_Cascade_{i}");
                                     SinglePass(i, cameraOffset, renderScale, secondaries[i], arrayTex);
                                     GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondaries[i]);
                                 });

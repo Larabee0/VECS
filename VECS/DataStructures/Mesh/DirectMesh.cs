@@ -91,7 +91,7 @@ namespace VECS
                 if (_indexOffsetBuffer == null)
                 {
                     _indexOffsetBuffer ??= new GPUBuffer<uint>(IndexBufferLength, VkBufferUsageFlags.StorageBuffer, true, false, false);
-                    _indexOffsetBuffer.SetDebugName($"{AssetName} Index Offset Buffer");
+                    _indexOffsetBuffer.SetDebugName($"{AssetName}_IndexOffset_Buffer");
                     var offsets = _indexOffsetBuffer.HostBuffer;
 
                     for (int i = 0; i < SubMeshInfos.Length; i++)
@@ -169,7 +169,7 @@ namespace VECS
             _indexBuffer.TryAllocHostBuffer(false);
             _indexBuffer.SetGPUBufferChanged(false);
 
-            _indexBuffer.SetDebugName($"{AssetName} Index Buffer");
+            _indexBuffer.SetDebugName($"{AssetName}_IndexBuffer");
 
             VertexAttributeDescription[] vertexAttributes = new VertexAttributeDescription[_consumedAttributes.Values.Count];
             _attributesInOrder = new VertexAttribute[vertexAttributes.Length];
@@ -183,7 +183,7 @@ namespace VECS
                     _attributesInOrder[bindingIndex] = attribute;
                     _consumedAttributes[attribute] = vertexAttributes[bindingIndex] = new(attributeDescription.attribute, attributeDescription.format, 0, bindingIndex, bindingIndex);
                     _vertexVkBuffers[bindingIndex] = _vertexBuffers[attribute].VkBuffer;
-                    _vertexBuffers[attribute].SetDebugName($"{AssetName} Vertex Buffer [{attribute}]");
+                    _vertexBuffers[attribute].SetDebugName($"{AssetName}_VertexBuffer_{attribute}");
                     bindingIndex++;
                 }
             }
@@ -521,12 +521,12 @@ namespace VECS
             _allocatedIndexCount = _allocatedIndexCount - currentData.IndexCount + newBufferSizes.IndexCount;
             _allocatedVertexCount = _allocatedVertexCount - currentData.VertexCount + newBufferSizes.VertexCount;
 
-            var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+            var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
 
             ReallocateIndexBuffer(cmd.CommandBuffer, subMeshIndex, newBufferSizes, currentData);
             ReallocateVertexBuffers(cmd.CommandBuffer, subMeshIndex, newBufferSizes, currentData);
 
-            GraphicsDevice.EndSingleTimeMainPipe(cmd);
+            GraphicsDevice.EndSingleTime(cmd);
             _indexOffsetBuffer?.EnqueueForDisposal();
             _indexOffsetBuffer = null;
 
@@ -653,9 +653,9 @@ namespace VECS
 
         public unsafe void ReadAllBuffers()
         {
-            var singleTime = GraphicsDevice.BeginSingleTimeMainPipe();
+            var singleTime = GraphicsDevice.BeginSingleTimeCommandBuffer();
             var command = GenerateReadCommands(singleTime.CommandBuffer);
-            GraphicsDevice.EndSingleTimeMainPipe(singleTime);
+            GraphicsDevice.EndSingleTime(singleTime);
 
             Application.ParallelForWaitNow(command[0].Length, i =>
             {
@@ -687,14 +687,14 @@ namespace VECS
             List<GPUBuffer> mainBuffers = [];
             List<GPUBuffer> tmpReadBuffers = [];
 
-            var singleTime = GraphicsDevice.BeginSingleTimeMainPipe();
+            var singleTime = GraphicsDevice.BeginSingleTimeCommandBuffer();
             for (int i = 0; i < meshes.Length; i++)
             {
                 var commands = meshes[i].GenerateReadCommands(singleTime.CommandBuffer);
                 mainBuffers.AddRange(commands[0]);
                 tmpReadBuffers.AddRange(commands[1]);
             }
-            GraphicsDevice.EndSingleTimeMainPipe(singleTime);
+            GraphicsDevice.EndSingleTime(singleTime);
 
             Application.ParallelForWaitNow(mainBuffers.Count, i =>
             {

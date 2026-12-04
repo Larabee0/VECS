@@ -1,5 +1,7 @@
-﻿using System.Runtime.CompilerServices;
+﻿using BepuUtilities.Collections;
+using System.Runtime.CompilerServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -193,7 +195,8 @@ namespace VECS
             _bloomMix.SetTextures(DstTextureId, imageInfo);
             _bloomMixer.SetTexture(SrcMainTextureId,mainTarget);
         }
-        private void BloomDownSample(RendererFrameInfo frameInfo)
+
+        private void BloomDownSample(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             SetImages();
             _bloomDown.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.TransferDstOptimal);
@@ -260,7 +263,7 @@ namespace VECS
                 Vulkan.VK_QUEUE_FAMILY_IGNORED);
         }
 
-        private void BloomUpSample(RendererFrameInfo frameInfo)
+        private void BloomUpSample(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             var range = _bloomDown.GetSubresourceRange();
             range.levelCount = 1;
@@ -313,7 +316,7 @@ namespace VECS
             _bloomDown.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
         }
 
-        private void BloomMix(RendererFrameInfo frameInfo)
+        private void BloomMix(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             unsafe
             {
@@ -326,7 +329,7 @@ namespace VECS
 
             var deferred = (DeferredRenderer)_activeRenderer;
 
-            deferred.StartForwardRendering(frameInfo.CommandBuffer, VkAttachmentLoadOp.Clear, false);
+            deferred.StartForwardRendering(frameInfo.CommandBuffer,frameInfo.CameraInfo, VkAttachmentLoadOp.Clear, false);
 
             _bloomMixer.Bind(frameInfo);
             GraphicsDevice.DeviceAPI.vkCmdDraw(frameInfo.CommandBuffer, 3, 1, 0, 0);

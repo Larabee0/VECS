@@ -101,7 +101,7 @@ namespace VECS
                 PipelineThreadCancel = new();
                 PipelineThread = new Thread(DoPipelineWork)
                 {
-                    Name = "Pipeline Creation Thread",
+                    Name = "VECS Pipeline Re-creation Thread",
                     IsBackground = true
                 };
             }

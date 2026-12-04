@@ -80,7 +80,7 @@ namespace VECS
         {
             _samplerCreateInfo = samplerCreateInfo;
             _samplerId = ShaderProperties.Hash((byte*)&samplerCreateInfo, (uint)sizeof(VkSamplerCreateInfo));
-            AssetName = $"Sampler_{_samplerId}";
+            AssetName = $"{_samplerId}";
             GraphicsDevice.DeviceAPI.vkCreateSampler(samplerCreateInfo, out _textureSampler);
             GraphicsDevice.SetObjectName(VkObjectType.Sampler, _textureSampler.Handle, AssetName);
             AssetDataBase<TextureSampler>.Add(this);
@@ -89,7 +89,7 @@ namespace VECS
         {
             _samplerCreateInfo = samplerCreateInfo;
             _samplerId = ShaderProperties.Hash((byte*)&samplerCreateInfo, (uint)sizeof(VkSamplerCreateInfo));
-            AssetName = $"{name}_Sampler_{_samplerId}";
+            AssetName = $"{name}_{_samplerId}";
             GraphicsDevice.DeviceAPI.vkCreateSampler(samplerCreateInfo, out _textureSampler);
             GraphicsDevice.SetObjectName(VkObjectType.Sampler, _textureSampler.Handle, AssetName);
             AssetDataBase<TextureSampler>.Add(this);

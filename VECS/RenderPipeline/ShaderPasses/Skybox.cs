@@ -1,6 +1,8 @@
-﻿using System.IO;
+﻿using BepuUtilities.Collections;
+using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -61,7 +63,7 @@ namespace VECS
                 (
                     "Skybox",
                     PassType.Render,
-                    PassCategory.PostRendering,
+                    PassCategory.Opaque,
                     [
                         new RenderPassAttachmentUsageInfo(RenderGraph.MainColourAttachment,VkImageLayout.ColorAttachmentOptimal, VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo(RenderGraph.MainDepthAttachment,VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined),
@@ -86,7 +88,7 @@ namespace VECS
             Cube ??= MeshLoader.LoadModelFromFile(MeshLoader.GetMeshInDefaultPath("cube-UV.obj"), null)[0];
         }
 
-        public void RenderSkybox(RendererFrameInfo frameInfo)
+        private void RenderSkybox(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (SkyboxTexture == null || Cube == null||frameInfo.TargetCamera == -1) return;
 

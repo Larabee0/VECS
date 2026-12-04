@@ -1,6 +1,8 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -21,10 +23,14 @@ namespace VECS
         public void Dispose();
         VkImageMemoryBarrier2 GetImageLayoutBarrierAuto(VkImageLayout newLayout);
         void SetImageLayoutSilent(VkImageLayout newLayout);
+        void SetImageLayoutSilent(ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout);
         void SetImageLayoutAuto(VkCommandBuffer commandBuffer, VkImageLayout newLayout);
+        void SetImageLayoutAuto(VkCommandBuffer commandBuffer, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout);
         void SetImageLayout(VkCommandBuffer commandBuffer, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage);
         public void SetImageLayout(VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage);
         int GetImageLayoutBarrierAuto(Span<VkImageMemoryBarrier2> barrierDst, VkImageLayout newLayout);
+        int GetImageLayoutBarrierAuto(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout);
+        int GetImageLayoutBarrierAutoForce(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout);
     }
 
     public class SingleTexture : ITextureProvider
@@ -80,6 +86,21 @@ namespace VECS
             First.SetImageLayoutAuto(commandBuffer, newLayout);
         }
 
+        public void SetImageLayoutAuto(VkCommandBuffer commandBuffer, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            int hash = First.Hash;
+            if(barrierTracker.TryGetValue(hash, out VkImageLayout currentLayout))
+            {
+                if (newLayout != currentLayout)
+                {
+                    MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, First.GetImageLayoutBarrierAuto(currentLayout, newLayout));
+                    barrierTracker.AddAndReplaceUnsafely(ref hash, newLayout);
+                }
+                return;
+            }
+            throw new InvalidOperationException($"Texture {First.AssetName} is being used inside RenderPass without being registered to it!");
+        }
+
         public void SetImageLayout(VkCommandBuffer commandBuffer, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage)
         {
             First.SetImageLayout(commandBuffer, newLayout, srcStage, dstStage);
@@ -98,6 +119,40 @@ namespace VECS
                 return 1;
             }
             return 0;
+        }
+
+        public int GetImageLayoutBarrierAuto(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            if (barrierTracker.TryGetValue(First.Hash, out VkImageLayout currentLayout))
+            {
+                if(newLayout != currentLayout)
+                {
+                    barrierDst[0] = First.GetImageLayoutBarrierAuto(currentLayout, newLayout);
+                    return 1;
+                }
+                return 0;
+            }
+            throw new InvalidOperationException($"Texture {First.AssetName} is being used inside RenderPass without being registered to it!");
+        }
+
+        public int GetImageLayoutBarrierAutoForce(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            if (barrierTracker.TryGetValue(First.Hash, out VkImageLayout currentLayout))
+            {
+                barrierDst[0] = First.GetImageLayoutBarrierAuto(currentLayout, newLayout);
+                return 1;
+            }
+            throw new InvalidOperationException($"Texture {First.AssetName} is being used inside RenderPass without being registered to it!");
+        }
+
+        public void SetImageLayoutSilent(ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            if (barrierTracker.ContainsKey(First.Hash))
+            {
+                barrierTracker.AddAndReplaceUnsafely(First.Hash, newLayout);
+                return;
+            }
+            throw new InvalidOperationException($"Texture {First.AssetName} is being used inside RenderPass without being registered to it!");
         }
 
         public static explicit operator SingleTexture(Texture texture)
@@ -248,6 +303,82 @@ namespace VECS
             }
             return j;
         }
+
+        public void SetImageLayoutAuto(VkCommandBuffer commandBuffer, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            Span<VkImageMemoryBarrier2> barriers = stackalloc VkImageMemoryBarrier2[ArrayTextures.Length];
+            int count = 0;
+
+            for (int i = 0; i < ArrayTextures.Length; i++)
+            {
+                var img = ArrayTextures[i];
+                int hash = img.Hash;
+                if (barrierTracker.TryGetValue(hash, out VkImageLayout currentLayout))
+                {
+                    if (newLayout != currentLayout)
+                    {
+                        barriers[count++] = img.GetImageLayoutBarrierAuto(currentLayout, newLayout);
+                        barrierTracker.AddAndReplaceUnsafely(ref hash, newLayout);
+                        continue;
+                    }
+                    throw new InvalidOperationException($"Texture {img.AssetName} is being used inside RenderPass without being registered to it!");
+                }
+            }
+            MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, barriers[..count]);
+        }
+
+        public int GetImageLayoutBarrierAuto(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            Debug.Assert(barrierDst.Length == ArrayTextures.Length);
+            int j = 0;
+
+            for (int i = 0; i < ArrayTextures.Length; i++)
+            {
+                var img = ArrayTextures[i];
+                if (barrierTracker.TryGetValue(img.Hash, out VkImageLayout currentLayout))
+                {
+                    if (newLayout != currentLayout)
+                    {
+                        barrierDst[j++] = img.GetImageLayoutBarrierAuto(currentLayout, newLayout);
+                    }
+                    continue;
+                }
+                throw new InvalidOperationException($"Texture {img.AssetName} is being used inside RenderPass without being registered to it!");
+            }
+            return j;
+        }
+
+        public int GetImageLayoutBarrierAutoForce(Span<VkImageMemoryBarrier2> barrierDst, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            Debug.Assert(barrierDst.Length == ArrayTextures.Length);
+            
+            for (int i = 0; i < ArrayTextures.Length; i++)
+            {
+                var img = ArrayTextures[i];
+                if (barrierTracker.TryGetValue(img.Hash, out VkImageLayout currentLayout))
+                {
+                    barrierDst[i] = img.GetImageLayoutBarrierAuto(currentLayout, newLayout);
+                    continue;
+                }
+                throw new InvalidOperationException($"Texture {img.AssetName} is being used inside RenderPass without being registered to it!");
+            }
+            return ArrayTextures.Length;
+        }
+
+        public void SetImageLayoutSilent(ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker, VkImageLayout newLayout)
+        {
+            for (int i = 0; i < ArrayTextures.Length; i++)
+            {
+                var img = ArrayTextures[i];
+                if (barrierTracker.ContainsKey(img.Hash))
+                {
+                    barrierTracker.AddAndReplaceUnsafely(img.Hash, newLayout);
+                    continue;
+                }
+                throw new InvalidOperationException($"Texture {img.AssetName} is being used inside RenderPass without being registered to it!");
+            }
+        }
+
     }
 }
 

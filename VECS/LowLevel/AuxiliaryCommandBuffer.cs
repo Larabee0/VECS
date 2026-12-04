@@ -99,7 +99,7 @@ namespace VECS.LowLevel
 
         public VkCommandBuffer Record()
         {
-            _commandBufferInfo = GraphicsDevice.BeginSingleTimeMainPipe();
+            _commandBufferInfo = GraphicsDevice.BeginSingleTimeCommandBuffer();
             GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, _commandBufferInfo.CommandBuffer.Handle, "Auxiliary Single Time");
             return  _commandBufferInfo.CommandBuffer;
         }
@@ -117,7 +117,7 @@ namespace VECS.LowLevel
             CommandBufferSubmitInfo submitInfo = CommandBufferSubmitInfo.WaitSignal(_commandBufferInfo.CommandBuffer, new()
             {
                 semaphore = timelineSemaphore,
-                value = TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.StartQueue + 2, currentValue),
+                value = TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.AuxiliaryDispatch, currentValue),
                 stageMask = VkPipelineStageFlags2.AllCommands
             },
             new()
@@ -127,7 +127,7 @@ namespace VECS.LowLevel
                 stageMask = VkPipelineStageFlags2.AllCommands
             });
 
-            AdvancedSubmission.EnqueueCommandBuffer(submitInfo,"Auxiliary Submit");
+            AdvancedSubmission.EnqueueCommandBuffer(submitInfo);
             _submitTime = Time.TimeSinceStartUpAsDouble;
 
             AuxiliaryCommandBufferManager._submittedCommandBuffers.Enqueue(this);

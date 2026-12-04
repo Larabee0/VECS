@@ -246,7 +246,7 @@ namespace VECS
                 _renderBuffers[i] = new(renderBufferTypes[i]);
             }
 
-            if (_meshTaskCommands == null)
+            if (GraphicsDevice.MeshShading && _meshTaskCommands == null)
             {
                 ShaderProperties.IgnoreUnFoundShaderProperties.Add("taskCommands".GetShaderPropertyId());
                 _meshTaskCommands = new(1,
@@ -255,15 +255,17 @@ namespace VECS
                         VkBufferUsageFlags.IndirectBuffer |
                         VkBufferUsageFlags.StorageBuffer,
                         true);
+                _meshTaskCommands.SetDebugName("MeshTaskComamnds");
                 _ = new SwapChainBufferAsset("MeshTaskCommands", _meshTaskCommands);
                 EngineBuffers.AddOrUpdateEngineBuffer("taskCommands".GetShaderPropertyId(), _meshTaskCommands);
-            }
-            ShaderProperties.IgnoreUnFoundShaderProperties.Add("meshTaskCullData".GetShaderPropertyId());
-            if (_meshTaskCullLocalData == null)
-            {
-                _meshTaskCullLocalData = new(1, 400, VkBufferUsageFlags.StorageBuffer, false, false);
-                _ = new SwapChainBufferAsset("MeshTaskLocalCullInfo", _meshTaskCullLocalData);
-                EngineBuffers.AddOrUpdateEngineBuffer("meshTaskCullData".GetShaderPropertyId(), _meshTaskCullLocalData);
+                ShaderProperties.IgnoreUnFoundShaderProperties.Add("meshTaskCullData".GetShaderPropertyId());
+                if (_meshTaskCullLocalData == null)
+                {
+                    _meshTaskCullLocalData = new(1, 400, VkBufferUsageFlags.StorageBuffer, false, false);
+                    _meshTaskCullLocalData.SetDebugName("MeshTaskLocalCullInfo");
+                    _ = new SwapChainBufferAsset("MeshTaskLocalCullInfo", _meshTaskCullLocalData);
+                    EngineBuffers.AddOrUpdateEngineBuffer("meshTaskCullData".GetShaderPropertyId(), _meshTaskCullLocalData);
+                }
             }
             FustrumCull.Init();
 
@@ -364,28 +366,34 @@ namespace VECS
                         VkBufferUsageFlags.IndirectBuffer |
                         VkBufferUsageFlags.StorageBuffer,
                         true);
+                _indirectCmdBuffer.SetDebugName("IndirectCommandBuffer");
                 _ = new SwapChainBufferAsset("IndirectCommandBuffer", _indirectCmdBuffer);
             }
             else
             {
                 _indirectCmdBuffer.Realloc((uint)totalDraws);
+                _indirectCmdBuffer.SetDebugName("IndirectCommandBuffer");
             }
-
-            if(_meshTaskCommands == null)
+            if (GraphicsDevice.MeshShading)
             {
-                _meshTaskCommands = new((uint)totalDraws,
-                        VkBufferUsageFlags.TransferDst |
-                        VkBufferUsageFlags.TransferSrc |
-                        VkBufferUsageFlags.StorageBuffer,
-                        true);
-                _ = new SwapChainBufferAsset("IndirectCommandBufferMeshTask", _meshTaskCommands);
+                if (_meshTaskCommands == null)
+                {
+                    _meshTaskCommands = new((uint)totalDraws,
+                            VkBufferUsageFlags.TransferDst |
+                            VkBufferUsageFlags.TransferSrc |
+                            VkBufferUsageFlags.StorageBuffer,
+                            true);
+                    _meshTaskCommands.SetDebugName("MeshTaskCommands");
+                    _ = new SwapChainBufferAsset("MeshTaskCommands", _meshTaskCommands);
 
 
-                EngineBuffers.AddOrUpdateEngineBuffer("taskCommands".GetShaderPropertyId(), _meshTaskCommands);
-            }
-            else
-            {
-                _meshTaskCommands.Realloc((uint)totalDraws);
+                    EngineBuffers.AddOrUpdateEngineBuffer("taskCommands".GetShaderPropertyId(), _meshTaskCommands);
+                }
+                else
+                {
+                    _meshTaskCommands.Realloc((uint)totalDraws);
+                    _meshTaskCommands.SetDebugName("MeshTaskCommands");
+                }
             }
 
 #if DEBUG
@@ -411,7 +419,7 @@ namespace VECS
             });
 #endif
             int batchCount = 0;
-            var hostBufferMeshTask = _meshTaskCommands.HostBuffer;
+            var hostBufferMeshTask = GraphicsDevice.MeshShading ? _meshTaskCommands.HostBuffer : [];
 #if DEBUG
             var hostBuffer = _indirectCmdBuffer.HostBuffer;
             for (int j = 0; j < _queues.Length; j++)
@@ -422,7 +430,7 @@ namespace VECS
 #else
             Application.ParallelForWaitNow(_queues.Length, (i) =>
             {
-                Interlocked.Add(ref batchCount,SortAndBuild( _indirectCmdBuffer.HostBuffer, _meshTaskCommands.HostBuffer, i));
+                Interlocked.Add(ref batchCount,SortAndBuild( _indirectCmdBuffer.HostBuffer, GraphicsDevice.MeshShading ? _meshTaskCommands.HostBuffer : [], i));
             });
 #endif
             if (GraphicsDevice.MeshShading)
@@ -437,12 +445,14 @@ namespace VECS
                             true);
                     _ = new SwapChainBufferAsset("IndirectCommandBufferMeshTask", _indirectTaskBuffer);
 
+                    _indirectTaskBuffer.SetDebugName("IndirectCommandBufferMeshTask");
 
                     EngineBuffers.AddOrUpdateEngineBuffer("indirectTaskCommands".GetShaderPropertyId(), _indirectTaskBuffer);
                 }
                 else
                 {
                     _indirectTaskBuffer.Realloc((uint)batchCount);
+                    _indirectTaskBuffer.SetDebugName("IndirectCommandBufferMeshTask");
                 }
 
                 for (int i = 0, accumulator = 0; i < _queues.Length; accumulator = _queues[i].DrawCount, i++)

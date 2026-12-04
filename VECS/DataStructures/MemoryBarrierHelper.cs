@@ -179,16 +179,22 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void MemoryBarrier(VkCommandBuffer cmdBuffer, Span<VkMemoryBarrier2> memoryBarriers)
+        public static void MemoryBarrier(VkCommandBuffer cmdBuffer, Span<VkMemoryBarrier2> memoryBarriers, VkDependencyFlags dependencyFlags)
         {
             if (memoryBarriers.Length == 0) return;
-            GraphicsDevice.DeviceAPI.vkCmdPipelineBarrier2(cmdBuffer, VkDependencyFlags.None, memoryBarriers, null, null);
+            GraphicsDevice.DeviceAPI.vkCmdPipelineBarrier2(cmdBuffer, dependencyFlags, memoryBarriers, null, null);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void MemoryBarrier(VkCommandBuffer cmdBuffer, VkMemoryBarrier2 memoryBarrier)
         {
-            MemoryBarrier(cmdBuffer, new Span<VkMemoryBarrier2>(ref memoryBarrier));
+            MemoryBarrier(cmdBuffer, new Span<VkMemoryBarrier2>(ref memoryBarrier), VkDependencyFlags.None);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void MemoryBarrier(VkCommandBuffer cmdBuffer, VkMemoryBarrier2 memoryBarrier, VkDependencyFlags dependencyFlags)
+        {
+            MemoryBarrier(cmdBuffer, new Span<VkMemoryBarrier2>(ref memoryBarrier), dependencyFlags);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

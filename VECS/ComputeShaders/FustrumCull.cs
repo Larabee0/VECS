@@ -303,6 +303,7 @@ namespace VECS
 #if DEBUG
             _textureSampler = ComputePipeline.GetOrCreate("textureSampler.comp");
             _textureResult = new GPUBuffer<float>(16, VkBufferUsageFlags.StorageBuffer, true, false, false);
+            _textureResult.SetDebugName("FustrumCullTexResult");
             _textureSampler.Default().SetStorageBuffer("outBuffer".GetShaderPropertyId(), _textureResult);
             Application.Instance.OnDestroy += static () => _textureResult.Dispose();
 #endif
@@ -348,6 +349,7 @@ namespace VECS
             GPUCullInternal(commandBuffer,frameIndex, cullData,0, drawCount, drawIndirect, bounds, variantIndex);
 
         }
+
         public static void Cull(VkCommandBuffer commandBuffer, int frameIndex, CullData cullData, uint indirectOffset, uint drawCount, SwapChainBuffer<VECSDrawIndexIndirectCommand> drawIndirect, SwapChainBuffer bounds)
         {
             var variantIndex = Interlocked.Increment(ref _invocation) - 1;
@@ -382,10 +384,22 @@ namespace VECS
             GPUCullInternal(commandBuffer, frameIndex, cullData, indirectOffset, drawCount, drawIndirect, bounds, variantIndex);
 
         }
+
         private static void GPUCullInternal(VkCommandBuffer commandBuffer, int frameIndex, CullData cullData, uint indirectCmdOffset, uint drawCount, SwapChainBuffer drawIndirect, SwapChainBuffer bounds, uint variantIndex)
         {
-            //bounds.SetUsedInstanceCount(drawCount);
-            //drawIndirect.SetUsedInstanceCount(indirectCmdOffset+drawCount);
+            VkBufferMemoryBarrier2 barrier = new()
+            {
+                buffer = drawIndirect.ActiveVkBuffer,
+                //offset = drawIndirect.UInstanceSize32 * (uint)_commandBufferOffset,
+                size = Vulkan.VK_WHOLE_SIZE,
+                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
+                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
+                srcAccessMask = VkAccessFlags2.IndirectCommandRead | VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead,
+                dstAccessMask = VkAccessFlags2.IndirectCommandRead | VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead,
+                srcStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.ComputeShader,
+                dstStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.ComputeShader,
+            };
+            MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, barrier);
             cullData.DrawCount = drawCount;
 
             var invokeVariant = _computeShader.GetOrCreateVariant(variantIndex);
@@ -398,15 +412,15 @@ namespace VECS
             //Pipeline._descriptorReWrite = Interlocked.;
             invokeVariant.Dispatch(commandBuffer,Span<byte>.Empty, frameIndex, drawCount);
 
-            VkBufferMemoryBarrier2 barrier = new()
+            barrier = new()
             {
                 buffer = drawIndirect.ActiveVkBuffer,
                 size = Vulkan.VK_WHOLE_SIZE,
-                srcQueueFamilyIndex = GraphicsDevice.PhysicalQueueFamilies.graphicsFamily,
-                dstQueueFamilyIndex = GraphicsDevice.PhysicalQueueFamilies.graphicsFamily,
-                srcAccessMask = VkAccessFlags2.ShaderWrite,
-                dstAccessMask = VkAccessFlags2.IndirectCommandRead | VkAccessFlags2.ShaderWrite,
-                srcStageMask =  VkPipelineStageFlags2.ComputeShader,
+                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
+                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
+                srcAccessMask = VkAccessFlags2.IndirectCommandRead | VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead,
+                dstAccessMask = VkAccessFlags2.IndirectCommandRead | VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead,
+                srcStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.ComputeShader,
                 dstStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.ComputeShader
             };
 
@@ -438,10 +452,10 @@ namespace VECS
                         _textureSampler.Default().SetTexture("depthPyramid".GetShaderPropertyId(), EngineTextures.TryGetTexture(ShaderProperties.DepthPyramidId).First);
                         _textureSampler.PushConstants.SetPushConstantVector2("uv", 0, uv);
                         _textureSampler.PushConstants.SetPushConstantFloat("level", 0, level);
-                        var computeCommandBuffer = GraphicsDevice.BeginSingleTimeMainPipe();
+                        var computeCommandBuffer = GraphicsDevice.BeginSingleTimeCommandBuffer();
 
                         _textureSampler.Dispatch(computeCommandBuffer.CommandBuffer, 0, 0, 1);
-                        GraphicsDevice.EndSingleTimeMainPipe(computeCommandBuffer);
+                        GraphicsDevice.EndSingleTime(computeCommandBuffer);
                         _textureResult.ReadToHostBuffer();  
                         var depthValue = 1-_textureResult.HostBuffer[0];
                         float depthSphere = MathF.Abs( cullData.ZNear / (center.Z - radius));

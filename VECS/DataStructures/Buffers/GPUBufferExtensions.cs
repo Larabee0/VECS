@@ -556,9 +556,9 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void CopyToSingleTime(this GPUBuffer srcBuffer, ulong srcOffset, GPUBuffer dstBuffer, ulong dstOffset, ulong size)
         {
-            var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+            var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
             CopyTo(srcBuffer, cmd.CommandBuffer, srcOffset, dstBuffer, dstOffset, size);
-            GraphicsDevice.EndSingleTimeMainPipe(cmd);
+            GraphicsDevice.EndSingleTime(cmd);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -579,9 +579,9 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void FillBufferSingleTimeCmd(this GPUBuffer buffer, uint data, ulong dstOffset = 0, ulong bufferSize = Vulkan.VK_WHOLE_SIZE)
         {
-            var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+            var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
             FillBuffer(buffer, cmd.CommandBufferManager, data, dstOffset, bufferSize);
-            GraphicsDevice.EndSingleTimeMainPipe(cmd);
+            GraphicsDevice.EndSingleTime(cmd);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -592,16 +592,24 @@ namespace VECS
 
         public static void PlaybackFillBufferCmds(VkCommandBuffer commandBuffer)
         {
+            if (_fillBufferQueue.IsEmpty) return;
+
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Buffer Fill Cmds");
             while (_fillBufferQueue.TryDequeue(out var cmd))
             {
                 if (cmd.Buffer.IsDisposed) continue;
                 FillBuffer(cmd.Buffer, commandBuffer, cmd.Data, cmd.Offset, cmd.Size);
             }
+
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
         public static void PlaybackCopyBuffersCmds(VkCommandBuffer commandBuffer)
         {
-            while(_copyBufferQueue.TryDequeue(out var cmd))
+            if (_copyBufferQueue.IsEmpty) return;
+
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Buffer Copy Cmds");
+            while (_copyBufferQueue.TryDequeue(out var cmd))
             {
                 if (cmd.SrcBuffer.IsDisposed || cmd.DstBuffer.IsDisposed) continue;
                 CopyTo(cmd.SrcBuffer, commandBuffer, cmd.SrcOffset, cmd.DstBuffer, cmd.DstOffset, cmd.Size);
@@ -633,6 +641,7 @@ namespace VECS
                 }
                 MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, memoryBarrier);
             }
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
         public static void PlaybackWriteBufferCmds()
@@ -778,5 +787,18 @@ namespace VECS
             return ActiveDescriptorInfo(buffer, 0, buffer.UInstanceCount32);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void PlaybackAllBufferCmds(VkCommandBuffer commandBuffer)
+        {
+            PlaybackFillBufferCmds(commandBuffer);
+            PlaybackCopyBuffersCmds(commandBuffer);
+        }
+
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool AnyPendingTextureCommand()
+        {
+            return !_fillBufferQueue.IsEmpty || !_copyBufferQueue.IsEmpty;
+        }
     }
 }

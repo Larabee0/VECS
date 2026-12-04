@@ -59,10 +59,10 @@ namespace VECS
 
         public static void DispatchSingleTimeCmd(DirectMesh mesh)
         {
-            var commandBuffer = GraphicsDevice.BeginSingleTimeMainPipe();
+            var commandBuffer = GraphicsDevice.BeginSingleTimeCommandBuffer();
             GPUBufferExtensions.PlaybackCopyBuffersCmds(commandBuffer.CommandBuffer);
             Dispatch(commandBuffer.CommandBuffer, Presenter.FrameIndex, mesh);
-            GraphicsDevice.EndSingleTimeMainPipe(commandBuffer);
+            GraphicsDevice.EndSingleTime(commandBuffer);
         }
 
         public static void Dispatch(VkCommandBuffer commandBuffer, int frameIndex, DirectMesh mesh)

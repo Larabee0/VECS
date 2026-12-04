@@ -1,6 +1,8 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -80,7 +82,7 @@ namespace VECS
                         new RenderPassAttachmentUsageInfo("G_PositionAttachment", VkImageLayout.ShaderReadOnlyOptimal,VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo("G_NormalAttachment", VkImageLayout.ShaderReadOnlyOptimal,VkImageLayout.Undefined),
                         new RenderPassAttachmentUsageInfo (RenderGraph.MainDepthAttachment, VkImageLayout.ShaderReadOnlyOptimal,VkImageLayout.Undefined),
-                        new RenderPassAttachmentUsageInfo("SSAO_RT", VkImageLayout.General, VkImageLayout.Undefined, true),
+                        new RenderPassAttachmentUsageInfo("SSAO_RT", VkImageLayout.General, VkImageLayout.ShaderReadOnlyOptimal, true),
                         new RenderPassAttachmentUsageInfo("SSAO_BLUR_RT",VkImageLayout.General, VkImageLayout.ShaderReadOnlyOptimal)
                     ],
                     [
@@ -98,7 +100,7 @@ namespace VECS
                     PassType.Render,
                     PassCategory.PostRendering,
                     [
-                        new RenderPassAttachmentUsageInfo("SSAO_BLUR_RT",VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)
+                        new RenderPassAttachmentUsageInfo("SSAO_BLUR_RT", VkImageLayout.ColorAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)
                     ],
                     [
                         "DeferredObjectsPass",
@@ -114,9 +116,20 @@ namespace VECS
 
         private void SSAOPass(RendererFrameInfo frameInfo)
         {
-            GenerateSSAO(frameInfo);
+            var memoryPool = Application.ThreadDispatcher.GetThreadMemoryPool(frameInfo.WorkerThreadIndex);
+            QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker = new(1, memoryPool);
+            barrierTracker.Add(_ssaoRT.Target.First.Hash, VkImageLayout.General, memoryPool);
+            SSAOPass(frameInfo,ref barrierTracker);
 
-            BlurSSAO(frameInfo);
+            _ssaoRT.Target.SetImageLayoutSilent(barrierTracker[0].Value);
+
+            barrierTracker.Dispose(memoryPool);
+        }
+
+        private void SSAOPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
+        {
+            GenerateSSAO(frameInfo);
+            BlurSSAO(frameInfo, ref barrierTracker);
         }
 
         public void PrePresent()
@@ -152,7 +165,7 @@ namespace VECS
         private static void GenerateResources()
         {
             GPUBuffer<Vector4> ssaoKernelBuffer = new(64, VkBufferUsageFlags.StorageBuffer, true, false, false);
-
+            ssaoKernelBuffer.SetDebugName("SSAO_Kernels");
             var ssaoKernels = ssaoKernelBuffer.HostBuffer;
 
             for (int i = 0; i < ssaoKernels.Length; i++)
@@ -183,7 +196,7 @@ namespace VECS
             }
             ssaoNoiseBuffer.WriteFromHostBuffer();
             ssaoNoiseTex.CopyFromBuffer(ssaoNoiseBuffer,true);
-
+            ssaoNoiseTex.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.Transfer, VkPipelineStageFlags2.ComputeShader);
             EngineTextures.AddOrUpdateTexture(SSAO_Noise_PropertyId, (SingleTexture)ssaoNoiseTex);
         }
 
@@ -194,15 +207,15 @@ namespace VECS
             _computeSSAOGenerate.Dispatch(frameInfo.CommandBuffer, Presenter.FrameIndex, frameInfo.OutputRect.extent.width / 2, frameInfo.OutputRect.extent.height / 2);
         }
 
-        private void BlurSSAO(RendererFrameInfo frameInfo)
+        private void BlurSSAO(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
-            _ssaoRT.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            _ssaoRT.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, ref barrierTracker, VkImageLayout.ShaderReadOnlyOptimal);
             _computeSSAOBlur.Dispatch(frameInfo.CommandBuffer, Presenter.FrameIndex, frameInfo.OutputRect.extent.width, frameInfo.OutputRect.extent.height);
 
             _SSAO_Cleared = false;
         }
 
-        private void ClearSSAO(RendererFrameInfo frameInfo)
+        private void ClearSSAO(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (!_SSAO_Cleared)
             {

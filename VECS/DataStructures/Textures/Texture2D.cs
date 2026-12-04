@@ -372,7 +372,7 @@ namespace VECS
             MipMapCount = metaFile.MipMaps ? TextureExtensions.CalculateMipMapLevels(Width,Height) : 1;
 
             GPUBuffer gpuBuffer = new(1, ktxFile.GetTotalSize(), VkBufferUsageFlags.TransferSrc, true, true, false);
-
+            gpuBuffer.SetDebugName($"{AssetName}_TEX2D_Staging_Buffer");
             fixed(byte* pData = ktxFile.GetAllTextureDataMipMajor())
             {
                 gpuBuffer.WriteToBuffer(pData);

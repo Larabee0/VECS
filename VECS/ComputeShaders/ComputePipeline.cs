@@ -69,6 +69,7 @@ namespace VECS
             for (uint setIndex = 0; setIndex < _descriptorSetCount; setIndex++)
             {
                 result[setIndex] = new DescriptorSetInfo(_descriptorSetLayouts[setIndex], _descriptorSetInfos[setIndex]._descriptorBindings, true, _descriptorSetInfos[setIndex].UnifromBufferOffset, 1);
+                result[setIndex].SetDescriptorBufferDebugName($"DescriptorBuffer_TMP_{AssetName}_Set_{setIndex}");
             }
             return result;
         }
@@ -116,7 +117,7 @@ namespace VECS
                 if (_uniformBufferSize > 0)
                 {
                     _uniformBuffer.UpdateUniformCount((uint)VariantCount);
-                    _uniformBuffer.SetDebugName("{AssetName}_UniformBuffer");
+                    _uniformBuffer.SetDebugName($"{AssetName}_UniformBuffer");
 
                     reassignUniformPtrs = true;
                 }

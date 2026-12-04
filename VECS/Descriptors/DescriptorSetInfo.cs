@@ -132,6 +132,14 @@ namespace VECS
             }
         }
 
+        public void SetDescriptorBufferDebugName(string name)
+        {
+            for (int i = 0; i < _descriptorBuffers.Length; i++)
+            {
+                _descriptorBuffers[i].SetDebugName($"{name}_{i}");
+            }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public DescriptorBinding GetBinding(uint bindPoint)
         {
@@ -200,7 +208,11 @@ namespace VECS
                     }
                     else
                     {
-                        buffer ??= new(binding.BufferSize, GraphicsPipeline.DEFAULT_STORAGE_BUFFER_COUNT, binding.BufferUsageFlags, true);
+                        if (buffer == null)
+                        {
+                            buffer = new(binding.BufferSize, GraphicsPipeline.DEFAULT_STORAGE_BUFFER_COUNT, binding.BufferUsageFlags, true);
+                            buffer.SetDebugName($"DEFAULT_STORAGE_BUFFER_Set_{binding.DescriptorSetIndex}_Binding_{binding.BindPoint}_{binding.Name}");
+                        }
                     }
                     hasStoragebuffers = true;
                     _storageBuffers[b] = buffer;

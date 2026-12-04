@@ -1,5 +1,4 @@
-﻿using SDL3;
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,9 +10,8 @@ namespace VECS
 {
     public struct CommandBufferSubmitInfo
     {
-        public string Label;
         public VkCommandBuffer CommandBuffer;
-
+        public VkFence Fence;
         public uint Present;
         public ulong PresentSemaphoreValue;
 
@@ -34,6 +32,7 @@ namespace VECS
         public CommandBufferSubmitInfo()
         {
             Present = uint.MaxValue;
+            Fence = VkFence.Null;
         }
 
         public CommandBufferSubmitInfo(VkCommandBuffer commandBuffer,
@@ -54,6 +53,7 @@ namespace VECS
             SignalSemaphore2 = signal2;
             SignalSemaphore3 = signal3;
             Present = uint.MaxValue;
+            Fence = VkFence.Null;
         }
 
         public static CommandBufferSubmitInfo Wait(VkCommandBuffer commandBuffer, VkSemaphoreSubmitInfo wait)
@@ -248,23 +248,17 @@ namespace VECS
             return ulong.MaxValue;
         }
 
-        public override string ToString()
-        {
-            return Label;
-        }
     }
 
     public enum TimelineGuide : ulong
     {
-        RelativeSwapChainPrepare = 990,
-        RelativeAuxiliaryDispatch = 980,
 
         StartQueue = 000,
 
-        AuxiliaryDispatch = 1980,
-        SwapChainPrepare = 1990,
-        BeginPresent = 2000,
-        MAX = 2000
+        AuxiliaryDispatch = 980,
+        SwapChainPrepare = 990,
+        BeginPresent = 1000,
+        MAX = 1000
     }
 
     /// <summary>
@@ -305,9 +299,8 @@ namespace VECS
 
         public static VkSemaphore MainTimelineSemaphore => _timelineSemaphore.Semaphore;
 
-        public static void EnqueueCommandBuffer(CommandBufferSubmitInfo submitInfo, string label)
+        public static void EnqueueCommandBuffer(CommandBufferSubmitInfo submitInfo)
         {
-            submitInfo.Label = label;
             _commandBuffersToSubmit.Enqueue(submitInfo);
             _submitTrigger.Set();
         }
@@ -316,7 +309,7 @@ namespace VECS
         {
             _commandBuffersToSubmit.Clear();
             _timelineSemaphore = new(0);
-            GraphicsDevice.SetObjectName(VkObjectType.Semaphore, _timelineSemaphore.Semaphore.Handle, "Main Queue Timeline Semaphore");
+            GraphicsDevice.SetObjectName(VkObjectType.Semaphore, _timelineSemaphore.Semaphore.Handle, "Main_Queue_Timeline");
             SwapChain._currentSemaphoreValue = 0;
             _signalTrigger = 0;
 
@@ -327,12 +320,12 @@ namespace VECS
             _submitTrigger = new(false);
             _swapChainSyncThread = new(SwapChainSyncThread)
             {
-                Name = "Swap Chain Syncroniser",
+                Name = "VECS Swap Chain Syncroniser",
                 IsBackground = true
             };
             _submitterThread = new(SubmissionThread)
             {
-                Name = "Queue Submitter",
+                Name = "VECS Queue Submitter",
                 IsBackground = true
             };
             _anyFrameAcquired = false;
@@ -407,6 +400,12 @@ namespace VECS
                 CheckAndSubmit(submission);
 
             }
+            if(!_commandBuffersToSubmit.IsEmpty || _signalAfterWaitToSubmits.Count != 0)
+            {
+                _timelineSemaphore.SignalTimelineFromHost(TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.MAX, _timelineSemaphore.SemaphoreValue));
+                Console.WriteLine("Free SWP SYNC");
+                Debugger.Break();
+            }
         }
 
         private static void CheckAndSubmit(CommandBufferSubmitInfo submission)
@@ -417,7 +416,7 @@ namespace VECS
 
             if (currentSignal >= wait || wait == ulong.MaxValue)
             {
-                _signalTrigger = Math.Max(_signalTrigger, signal);
+                _signalTrigger = Math.Max(_signalTrigger, signal == ulong.MaxValue ? _signalTrigger : signal);
                 SignalAfterWaitToSubmits(submission);
             }
             else
@@ -457,6 +456,7 @@ namespace VECS
             // preapre swapchains for present by copying the output textures to them
             PrepareAndPresentSwapChainImages(frameIndex, _timelineSemaphore.SemaphoreValue, currentImageIndex, currentAcquireSemaphoreIndex);
 
+            //_timelineSemaphore.SignalTimelineFromHost((ulong)TimelineGuide.StartQueue);
             // get the next frame to present
             AcquireFrame(SwapChain.MainSwapChainData, nextFrameToAcquire);
 
@@ -469,6 +469,7 @@ namespace VECS
         {
             VkCommandBuffer commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer(frameIndex);
             GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "SwapChain_Present_Preparer");
             GraphicsDevice.BeginLabelCmd(commandBuffer, "SwapChain Present Prepare");
 
             SwapChain.SetSwapChainImageLayoutTransferDST(commandBuffer, frameIndex, 1, &imageIndex);
@@ -507,7 +508,7 @@ namespace VECS
             );
             submitInfo.Present = imageIndex;
             submitInfo.PresentSemaphoreValue = semaphoreValue;
-            EnqueueCommandBuffer(submitInfo,"SwapChain Prepare");
+            EnqueueCommandBuffer(submitInfo);
         }
 
         private static void SignalAfterWaitToSubmits(CommandBufferSubmitInfo submission)
@@ -530,19 +531,15 @@ namespace VECS
 
                 });
 
-                int submitUpTo = -1;
                 for (int i = _signalAfterWaitToSubmits.Count - 1; i >= 0; i--)
                 {
                     var cur = _signalAfterWaitToSubmits[i];
                     ulong currentSignal = _signalTrigger;
                     ulong wait = cur.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
                     ulong signal = cur.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
-                    if (wait >= signal)
-                    {
-                        break;
-                    }
+                    if (wait > currentSignal) break;
+                    //Console.WriteLine("Submit after wait");
                     _signalTrigger = signal != ulong.MaxValue ? Math.Max(_signalTrigger, signal) : _signalTrigger;
-                    submitUpTo = i;
                     present = Math.Min(cur.Present, present);
                     SubmitQueue(cur);
                     _signalAfterWaitToSubmits.RemoveAt(i);
@@ -551,7 +548,11 @@ namespace VECS
 
             if (present != uint.MaxValue)
             {
+                //Console.WriteLine("Present");
+                ulong wait = (_signalTrigger / (ulong)TimelineGuide.MAX)-1;
+                
                 QueuePresent(SwapChain.MainSwapChainData, present);
+                _timelineSemaphore.Wait(TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.BeginPresent,wait));
             }
         }
 
@@ -571,15 +572,8 @@ namespace VECS
                 waitSemaphoreInfoCount = waits,
                 signalSemaphoreInfoCount = signals,
             };
-            // Console.WriteLine("Queue submitted at: {0}", Time.TimeSinceStartUp);
-            // for (int i = 0; i < waits; i++)
-            // {
-            //     Console.WriteLine("Queue wait semahpore value {0}", semaphoreSubmitInfos[i].value);
-            // }
-            // for (int i = (int)waits; i < waits + signals; i++)
-            // {
-            //     Console.WriteLine("Queue signal semahpore value {0}", semaphoreSubmitInfos[i].value);
-            // }
+            Debug.Assert(submission.Fence == VkFence.Null || (submission.WaitSemaphores == 0 && submission.SignalSemaphores == 0));
+            //Console.WriteLine("Wait {0} | Signal {1}", submission.WaitSemaphore0.value, submission.SignalSemaphore0.value);
             unsafe
             {
                 fixed (VkSemaphoreSubmitInfo* pSemaSubInfo = semaphoreSubmitInfos)
@@ -587,15 +581,27 @@ namespace VECS
                     submitInfo.pCommandBufferInfos = &bufferSubmitInfo;
                     submitInfo.pWaitSemaphoreInfos = pSemaSubInfo;
                     submitInfo.pSignalSemaphoreInfos = pSemaSubInfo + waits;
-                    GraphicsDevice.DeviceAPI.vkQueueSubmit2KHR(GraphicsDevice.MainQueue, 1, &submitInfo, VkFence.Null).CheckResult("Failed to submit graphics queue!");
+                    GraphicsDevice.DeviceAPI.vkQueueSubmit2KHR(GraphicsDevice.MainQueue, 1, &submitInfo, submission.Fence).CheckResult("Failed to submit graphics queue!");
                 }
             }
         }
 
-        public static void SubmitGraphicsQueue(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset)
+        public static void EnqueueGraphicsQueue(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset, string label)
         {
             Debug.Assert(waitOffset < signalOffset, "Relative Signal cannot be less than relative wait!");
-            var submitInfo = CommandBufferSubmitInfo.WaitSignal(
+            var submitInfo = GetEnqueuInfo(commandBuffer, semaphoreValue, waitOffset, signalOffset);
+            EnqueueCommandBuffer(submitInfo);
+        }
+
+        public static void EnqueueGraphicsQueue(CommandBufferSubmitInfo submitInfo, string label)
+        {
+            EnqueueCommandBuffer(submitInfo);
+        }
+
+        public static CommandBufferSubmitInfo GetEnqueuInfo(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset)
+        {
+            Debug.Assert(waitOffset < signalOffset, "Relative Signal cannot be less than relative wait!");
+            return CommandBufferSubmitInfo.WaitSignal(
                 commandBuffer,
                 new()
                 {
@@ -610,8 +616,6 @@ namespace VECS
                     stageMask = VkPipelineStageFlags2.AllCommands
                 }
             );
-
-            EnqueueCommandBuffer(submitInfo,"Graphics Queue Submit");
         }
 
         public unsafe static bool QueuePresent(SwapChainData swapChain, uint imageIndex)

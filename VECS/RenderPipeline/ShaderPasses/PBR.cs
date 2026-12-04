@@ -1,7 +1,10 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -12,7 +15,7 @@ namespace VECS
         public const VkFormat IRRADIANCE_FORMAT = VkFormat.R8G8B8A8Unorm;
         public const VkFormat PREFILTERED_CUBE_FORMAT = VkFormat.R8G8B8A8Unorm;
         public const VkImageUsageFlags BRDFLUT_USAGE_FLAGS = VkImageUsageFlags.Sampled | VkImageUsageFlags.ColorAttachment;
-        public const VkImageUsageFlags IRRADIANCE_USAGE_FLAGS = VkImageUsageFlags.Sampled | VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc;
+        public const VkImageUsageFlags IRRADIANCE_USAGE_FLAGS = VkImageUsageFlags.Storage |  VkImageUsageFlags.Sampled | VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc;
         public const VkImageUsageFlags PREFILTERED_CUBE_USAGE_FLAGS = VkImageUsageFlags.Sampled | VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc;
         public const int BRDFLUT_DIMENTIONS = 512;
         public const int IRRADIANCE_DIMENTIONS = 512;
@@ -62,14 +65,13 @@ namespace VECS
         public void AddToRenderGraph()
         {
             RenderGraph.AddPass(new RenderPass(
-                "PBR_Genderate_BRDFLUT", PassType.Render, PassCategory.FixedMap, [], Generate_BRDFLUT)
+                "PBRResourceGenerator", PassType.Render, PassCategory.GlobalMap, [], PBRResoucePass, DelayStart)
             );
-            RenderGraph.AddPass(new RenderPass(
-                "PBR_Generate_Irradiance", PassType.Render, PassCategory.FixedMap, [], Generate_Irradiance)
-            );
-            RenderGraph.AddPass(new RenderPass(
-                "PBR_Generate_Prefiltered_Cubemap", PassType.Render, PassCategory.FixedMap, [], Generate_Prefiltered_Cubemap)
-            );
+        }
+
+        private bool DelayStart(RendererFrameInfo frameInfo)
+        {
+            return Presenter.FrameCount > 10;
         }
 
         public void RecreateRenderTargets() { }
@@ -81,11 +83,11 @@ namespace VECS
             Enabled = enabled;
             if (Enabled)
             {
-                RenderGraph.EnablePass("PBR_Genderate_BRDFLUT", "PBR_Generate_Irradiance", "PBR_Generate_Prefiltered_Cubemap");
+                RenderGraph.EnablePass("PBRResourceGenerator");
             }
             else
             {
-                RenderGraph.DisablePass("PBR_Genderate_BRDFLUT", "PBR_Generate_Irradiance", "PBR_Generate_Prefiltered_Cubemap");
+                RenderGraph.DisablePass("PBRResourceGenerator");
             }
         }
 
@@ -160,12 +162,20 @@ namespace VECS
             Prefiltered_Generator = GraphicsPipeline.VertexFragmentPipeline("Prefiltered_Cube_Generator", "filtercube.vert", "prefilterenvmap.frag", prefiltered_cube_gen_config);
         }
 
+        private void PBRResoucePass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
+        {
+            var commandBuferr = AuxiliaryCommandBufferManager.Record();
+            frameInfo = new(frameInfo,commandBuferr);
+            Generate_BRDFLUT(frameInfo);
+            Generate_Irradiance(frameInfo);
+            Generate_Prefiltered_Cubemap(frameInfo);
+            AuxiliaryCommandBufferManager.Submit();
+            RenderGraph.DisablePass("PBRResourceGenerator");
+        }
+
         public unsafe void Generate_BRDFLUT(RendererFrameInfo frameInfo)
         {
-
-            //BRDFLUT_Texture.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
-
-            var commandBuffer = AuxiliaryCommandBufferManager.Record();
+            var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer,"Generate BRDFLUT");
             BRDFLUT_Texture.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
 
@@ -202,15 +212,11 @@ namespace VECS
             BRDFLUT_Texture.SetImageLayoutAuto(commandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
 
             GraphicsDevice.EndLabelCmd(commandBuffer);
-            AuxiliaryCommandBufferManager.Submit();
-
-            RenderGraph.DisablePass("PBR_Genderate_BRDFLUT");
         }
 
         public unsafe void Generate_Irradiance(RendererFrameInfo frameInfo)
         {
-            Irradiance_Cubemap.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
-            var commandBuffer = frameInfo.CommandBuffer;// AuxiliaryCommandBufferManager.Record();
+            var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Generate Irradiance");
 
             Irradiance_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
@@ -236,9 +242,9 @@ namespace VECS
 
             Span<Matrix4x4> matrices = [
 			    // POSITIVE_X
-                Matrix4x4.CreateRotationY( TransformExtensions.Deg2Rad * 90.0f)* Matrix4x4.CreateRotationX(TransformExtensions.Deg2Rad * 180.0f),
+                Matrix4x4.CreateRotationY( TransformExtensions.Deg2Rad * 90.0f) * Matrix4x4.CreateRotationX(TransformExtensions.Deg2Rad * 180.0f),
 			    // NEGATIVE_X
-                Matrix4x4.CreateRotationY( TransformExtensions.Deg2Rad * -90.0f)* Matrix4x4.CreateRotationX(TransformExtensions.Deg2Rad * 180.0f),
+                Matrix4x4.CreateRotationY( TransformExtensions.Deg2Rad * -90.0f) * Matrix4x4.CreateRotationX(TransformExtensions.Deg2Rad * 180.0f),
 			    // POSITIVE_Y
 			    Matrix4x4.CreateRotationY(TransformExtensions.Deg2Rad * -90.0f),
 			    // NEGATIVE_Y
@@ -274,15 +280,11 @@ namespace VECS
 
             Irradiance_Cubemap.RegenerateMipMaps(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
-            //AuxiliaryCommandBufferManager.Submit();
-            RenderGraph.DisablePass("PBR_Generate_Irradiance");
         }
 
         public unsafe void Generate_Prefiltered_Cubemap(RendererFrameInfo frameInfo)
         {
-            Prefiltered_Cubemap.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
-
-            var commandBuffer = frameInfo.CommandBuffer;// AuxiliaryCommandBufferManager.Record();
+            var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Generate PrefilteredSkybox");
 
             Prefiltered_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
@@ -346,8 +348,6 @@ namespace VECS
 
             Prefiltered_Cubemap.RegenerateMipMaps(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
-            //AuxiliaryCommandBufferManager.Submit();
-            RenderGraph.DisablePass("PBR_Generate_Prefiltered_Cubemap");
         }
     }
 }

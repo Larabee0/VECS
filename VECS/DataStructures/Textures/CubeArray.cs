@@ -158,6 +158,7 @@ namespace VECS
             }
 
             GPUBuffer gpuBuffer = new(1, totalSize, VkBufferUsageFlags.TransferSrc, true, true, false);
+            gpuBuffer.SetDebugName($"{AssetName}_CUBEARRAY_Staging_Buffer");
 
             VkBufferImageCopy[] copyCmds = new VkBufferImageCopy[MipMapCount * _imageExtent.depth*6];
             ulong offset = 0;

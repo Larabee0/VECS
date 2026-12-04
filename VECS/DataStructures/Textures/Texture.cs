@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 
@@ -384,24 +385,27 @@ namespace VECS
 
         public void RegenerateMipMapsNow()
         {
-            var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+            var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
             RegenerateMipMaps(cmd);
-            GraphicsDevice.EndSingleTimeMainPipe(cmd);
+            GraphicsDevice.EndSingleTime(cmd);
         }
 
         public abstract void RegenerateMipMaps(VkCommandBuffer cmd);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetImageLayout(VkImageLayout newImageLayout, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
             if (newImageLayout == ImageLayout) return;
             TextureExtensions.SetImageLayout(this, newImageLayout, srcStage, dstStage);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetImageLayout(VkCommandBuffer cmdbuffer, VkImageLayout newImageLayout, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
             SetImageLayout(cmdbuffer, newImageLayout, GetSubresourceRange(), srcStage, dstStage);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetImageLayoutAuto(VkCommandBuffer cmdBuffer, VkImageLayout newLayout)
         {
             var dstStage = newLayout.GetStageFlagFromLayout();
@@ -409,18 +413,33 @@ namespace VECS
             SetImageLayout(cmdBuffer, newLayout, srcStage, dstStage);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public VkImageMemoryBarrier2 GetImageLayoutBarrierAuto(VkImageLayout newLayout)
         {
-            var dstStage = newLayout.GetStageFlagFromLayout();
-            var srcStage = _imageLayout.GetStageFlagFromLayout();
-            return GetImageLayoutBarrier(newLayout, GetSubresourceRange(), srcStage, dstStage);
+            return GetImageLayoutBarrierAuto(_imageLayout, newLayout);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public VkImageMemoryBarrier2 GetImageLayoutBarrierAuto(VkImageLayout oldLayout, VkImageLayout newLayout)
+        {
+            var dstStage = newLayout.GetStageFlagFromLayout();
+            var srcStage = oldLayout.GetStageFlagFromLayout();
+            return GetImageLayoutBarrier(oldLayout, newLayout, GetSubresourceRange(), srcStage, dstStage);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual VkImageMemoryBarrier2 GetImageLayoutBarrier(VkImageLayout newImageLayout, VkImageSubresourceRange resourceRange, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
-            return MemoryBarrierHelper.GetImageLayoutBarrier(_vkImage, _imageLayout, newImageLayout, resourceRange, srcStage, dstStage);
+            return GetImageLayoutBarrier(_imageLayout,newImageLayout, resourceRange, srcStage, dstStage);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public virtual VkImageMemoryBarrier2 GetImageLayoutBarrier(VkImageLayout oldImageLayout, VkImageLayout newImageLayout, VkImageSubresourceRange resourceRange, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
+        {
+            return MemoryBarrierHelper.GetImageLayoutBarrier(_vkImage, oldImageLayout, newImageLayout, resourceRange, srcStage, dstStage);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual void SetImageLayout(VkCommandBuffer cmdbuffer, VkImageLayout newImageLayout, VkImageSubresourceRange resourceRange, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
             if (newImageLayout == _imageLayout)
@@ -432,6 +451,7 @@ namespace VECS
             SetImageLayoutSilent(newImageLayout);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetImageLayoutSilent(VkImageLayout newImageLayout)
         {
             _imageLayout = newImageLayout;

@@ -1,6 +1,8 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Numerics;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -89,12 +91,12 @@ namespace VECS
             );
         }
 
-        private void PhysicalBloomPass(RendererFrameInfo frameInfo)
+        private void PhysicalBloomPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
-            BloomDownSample(frameInfo);
+            BloomDownSample(frameInfo, ref barrierTracker);
 
             BloomUpSample(frameInfo);
-            BloomMix(frameInfo);
+            BloomMix(frameInfo, ref barrierTracker);
         }
 
         public void SetEnabled(bool enabled)
@@ -264,17 +266,18 @@ namespace VECS
             return imageMemoryBarrier;
         }
 
-        private void BloomDownSample(RendererFrameInfo frameInfo)
+        private void BloomDownSample(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Bloom Down Sample");
             TextureExtensions.BlitGeneric(frameInfo.CommandBuffer, VkFilter.Linear, PostProcessingAttachment.GetBlitCmd(_bloomIntermediate.Width, _bloomIntermediate.Height, VkImageAspectFlags.Color), PostProcessingAttachment.VkImage, VkImageLayout.TransferSrcOptimal, _bloomIntermediate._vkImage, VkImageLayout.TransferDstOptimal);
+            barrierTracker.TryGetValue(_bloomIntermediate.Hash, out var intermediateOldLayout);
             Span<VkImageMemoryBarrier2> barriers =
             [
-                _bloomIntermediate.GetImageLayoutBarrierAuto(VkImageLayout.ShaderReadOnlyOptimal),
+                _bloomIntermediate.GetImageLayoutBarrierAuto(intermediateOldLayout,VkImageLayout.ShaderReadOnlyOptimal),
                 _bloomFinalMipUp.GetImageLayoutBarrierAuto(VkImageLayout.General),
             ];
             MemoryBarrierHelper.ImageMemoryBarrier(frameInfo.CommandBuffer, barriers);
-            _bloomIntermediate.SetImageLayoutSilent(VkImageLayout.ShaderReadOnlyOptimal);
+            barrierTracker.AddAndReplaceUnsafely(_bloomIntermediate.Hash, VkImageLayout.ShaderReadOnlyOptimal);
             _bloomFinalMipUp.SetImageLayoutSilent(VkImageLayout.General);
             _bloomPrefilter.Dispatch(frameInfo.CommandBuffer, Presenter.FrameIndex, (uint)Screen.Width, (uint)Screen.Height);
             barriers[0] = GetImageBarrier(VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead, VkAccessFlags2.ShaderWrite | VkAccessFlags2.ShaderRead, _bloomFinalMipUp, 0);
@@ -330,10 +333,10 @@ namespace VECS
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 
-        private void BloomMix(RendererFrameInfo frameInfo)
+        private void BloomMix(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Bloom Mix in");
-            PostProcessingAttachment.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.General);
+            PostProcessingAttachment.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, ref barrierTracker, VkImageLayout.General);
             _bloomUberPost.Dispatch(frameInfo.CommandBuffer,Presenter.FrameIndex, (uint)Screen.Width, (uint)Screen.Height);
 
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);

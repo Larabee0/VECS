@@ -69,7 +69,9 @@ namespace VECS.LowLevel
         public static VkDevice Device => _device;
         public static VkDeviceApi DeviceAPI => _deviceApi;
         public static VkInstanceApi InstanceAPI => _instanceApi;
-        
+
+        internal static string _physicalDeviceName;
+        private static string PhysicalGPUName =>_physicalDeviceName;
 
         public static VmaAllocator VmaAllocator => _allocator;
        
@@ -247,36 +249,43 @@ namespace VECS.LowLevel
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static SingleTimeCommandBuffer BeginSingleTimeMainPipe()
+        public static SingleTimeCommandBuffer BeginSingleTimeCommandBuffer()
         {
             return GetThreadCommandBufferManager().BeginSingleTime();
         }
 
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void EndSingleTimeMainPipe(SingleTimeCommandBuffer commandBufferInfo)
-        {
-            EndSingleTime(commandBufferInfo);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static SingleTimeCommandBuffer BeginSingleTime()
-        {
-            return GetThreadCommandBufferManager().BeginSingleTime();
-        }
-
-        public static unsafe void EndSingleTime(SingleTimeCommandBuffer commandBufferInfo)
+        public static void EndSingleTime(SingleTimeCommandBuffer commandBufferInfo)
         {
             Debug.Assert(commandBufferInfo.CommandBufferManager == Environment.CurrentManagedThreadId);
             _deviceApi.vkEndCommandBuffer(commandBufferInfo.CommandBuffer);
-            VkSubmitInfo submitInfo = new()
+
+            CommandBufferSubmitInfo commandBufferSubmitInfo = new()
             {
-                commandBufferCount = 1,
-                pCommandBuffers = &commandBufferInfo.CommandBuffer
+                CommandBuffer = commandBufferInfo.CommandBuffer,
+                Fence = GetFence()
             };
-            _deviceApi.vkQueueSubmit(MainQueue, submitInfo, VkFence.Null);
-            _deviceApi.vkQueueWaitIdle(MainQueue);
+            AdvancedSubmission.EnqueueCommandBuffer(commandBufferSubmitInfo);
+            DeviceAPI.vkWaitForFences(commandBufferSubmitInfo.Fence, true, SwapChain.SEMAPHORE_TIME_OUT);
+            FreeFence(commandBufferSubmitInfo.Fence);
             FreeSingleTime(commandBufferInfo);
+        }
+
+        private static ConcurrentQueue<VkFence> _freeFences = [];
+
+        private static VkFence GetFence()
+        {
+            if(!_freeFences.TryDequeue(out var fence))
+            {
+                DeviceAPI.vkCreateFence(out fence);
+            }
+            
+            return fence;
+        }
+
+        private static void FreeFence(VkFence fence)
+        {
+            DeviceAPI.vkResetFences(fence);
+            _freeFences.Enqueue(fence);
         }
 
         public static void FreeSingleTime(SingleTimeCommandBuffer commandBufferInfo)
@@ -412,6 +421,12 @@ namespace VECS.LowLevel
             Initialised = false;
 
             FreeCommandBuffers();
+            
+            while(_freeFences.TryDequeue(out var fence))
+            {
+                DeviceAPI.vkDestroyFence(fence);
+            }
+
 
             foreach (var pair in _threadCommandBuffers)
             {

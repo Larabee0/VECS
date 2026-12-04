@@ -1,9 +1,10 @@
 ﻿//#define ParallelPL
+using BepuUtilities.Collections;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using VECS.ECS.Transforms;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -36,7 +37,7 @@ namespace VECS
 
             RenderGraph.AddResource("PointLightShadowAttachments", new(_shadowDepthTextures, RenderTargetType.Depth, new(1, 0), -1));
 
-            RenderGraph.AddPass(new("PointLightShadows", PassType.Render, PassCategory.FixedMap, [new RenderPassAttachmentUsageInfo("PointLightShadowAttachments", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)], PointLightPass, PLUpdate));
+            RenderGraph.AddPass(new("PointLightShadows", PassType.Render, PassCategory.GlobalMap, [new RenderPassAttachmentUsageInfo("PointLightShadowAttachments", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.ShaderReadOnlyOptimal)], PointLightPass, PLUpdate));
 
             //new TetrahedronPointShadows();
         }
@@ -136,21 +137,37 @@ namespace VECS
         {
             return Vector3.Normalize(Vector3.Cross(left, right));
         }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
 
-        private void PointLightPass(RendererFrameInfo frameInfo)
+        private void PointLightPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             var hostBuffer = (SwapChainBuffer<PointLightUniform>)EngineBuffers.TryGetBuffer(ShaderProperties.PointLightsBufferId);
             GPUBufferExtensions.WriteFromHostDelayed(hostBuffer, Presenter.FrameIndex);
 
             while (ClearShadow.TryDequeue(out var shadowIndex))
             {
-                ClearImage(frameInfo, shadowIndex);
+                ClearImage(frameInfo, shadowIndex, barrierTracker);
             }
 
+            Span<PointLightPassInfo> shadowPasses = stackalloc PointLightPassInfo[UpdateShadow.Count];
+            int i = 0;
             while (UpdateShadow.TryDequeue(out var shadowIndex))
             {
-                GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, $"Render Shadow {shadowIndex}");
-                PointLightShadowPass(frameInfo, shadowIndex, hostBuffer.HostBuffer[shadowIndex]);
+                var uniform = hostBuffer.HostBuffer[shadowIndex];
+                shadowPasses[i++] = new(shadowIndex, uniform);
+                FillViewMatrix(EngineBuffers.TryGetBuffer(matsPropertyId), shadowIndex, uniform);
+            }
+
+            if(shadowPasses.Length > 0)
+            {
+                GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Render Point Light Shadows");
+                unsafe
+                {
+                    fixed (PointLightPassInfo* pShadowPasses = shadowPasses)
+                    {
+                        PointLightShadowPass(frameInfo, shadowPasses.Length, pShadowPasses);
+                    }
+                }
                 GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
             }
         }
@@ -166,9 +183,7 @@ namespace VECS
                 VkImageUsageFlags.DepthStencilAttachment | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled,
                 false
             );
-
-            //depthImage.SetImageLayout(VkImageLayout.DepthAttachmentOptimal, VkPipelineStageFlags2.None, VkPipelineStageFlags2.EarlyFragmentTests);
-
+            depthImage.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None);
             return depthImage;
         }
 
@@ -179,6 +194,7 @@ namespace VECS
             if (texureArray.Width != resolution)
             {
                 texureArray.Reinitialise(resolution);
+                texureArray.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None);
                 return true;
             }
             return false;
@@ -223,69 +239,84 @@ namespace VECS
             };
         }
 
-        public unsafe void PointLightShadowPass(in RendererFrameInfo frameInfo, int index, PointLightUniform pointLight)
+        private unsafe void PointLightShadowPass(in RendererFrameInfo frameInfo, int passCount, PointLightPassInfo* pointLightPasses)
         {
-            Texture2DArray arrayTex = (Texture2DArray)_shadowDepthTextures.GetTexture(index);
-
-            FillViewMatrix(EngineBuffers.TryGetBuffer(matsPropertyId), index, pointLight);
-
-            Matrix4x4 cubeProjectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, pointLight.FarPlane);
-
-
-
-
-#if ParallelPL
-            VkCommandBuffer* secondaries = stackalloc VkCommandBuffer[6];
-
-            Application.ParallelFor(6, (i) =>
-            {
-                VkCommandBuffer secondary = GraphicsDevice.GetSecondaryCommandBuffer();
-
-                GraphicsDevice.BeginSecondaryCommandBuffer(secondary);
-                RenderShadows(secondary, index, pointLight, arrayTex, CubeProjectionMatrix, i);
-                GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondary);
-                secondaries[i] = secondary;
-            });
-
-            GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer,6, secondaries);
-#else
 
             if (GraphicsDevice.MeshShading)
             {
-                MeshShadingPass(frameInfo.CommandBuffer, index, pointLight, cubeProjectionMatrix, arrayTex);
+#if ParallelPL
+                VkCommandBuffer* secondaries = stackalloc VkCommandBuffer[passCount];
+
+                Application.ParallelForWaitNow(passCount, (i) =>
+                {
+                    VkCommandBuffer secondary = GraphicsDevice.GetSecondaryCommandBuffer();
+
+                    GraphicsDevice.BeginSecondaryCommandBuffer(secondary);
+                    MeshShadingPass(secondary, pointLightPasses[i]);
+                    GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondary);
+                    secondaries[i] = secondary;
+                });
+
+                GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer, (uint)passCount, secondaries);
+#else
+                
+                for (int i = 0; i < passCount; i++)
+                {
+                    MeshShadingPass(frameInfo.CommandBuffer, pointLightPasses[i]);
+                }
+#endif
 
                 if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawType.Vertex))
                 {
                     GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Vertex Passes");
-                    for (int i = 0; i < 6; i++)
-                    {
-                        RenderShadows(frameInfo.CommandBuffer, index, pointLight, arrayTex, cubeProjectionMatrix, i, VkAttachmentLoadOp.Load);
-                    }
+                    VertexPass(frameInfo, passCount, pointLightPasses, VkAttachmentLoadOp.Load);
                     GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
                 }
             }
             else
             {
-                for (int i = 0; i < 6; i++)
-                {
-                    RenderShadows(frameInfo.CommandBuffer, index, pointLight, arrayTex, cubeProjectionMatrix, i);
-                }
+                VertexPass(frameInfo, passCount, pointLightPasses, VkAttachmentLoadOp.Clear);
             }
 
+        }
+
+        private unsafe void VertexPass(in RendererFrameInfo frameInfo, int passCount, PointLightPassInfo* pointLightPasses, VkAttachmentLoadOp loadOp)
+        {
+#if ParallelPL
+            VkCommandBuffer* secondaries = stackalloc VkCommandBuffer[passCount * 6];
+
+            Application.ParallelForWaitNow(passCount * 6, (i) =>
+            {
+                VkCommandBuffer secondary = GraphicsDevice.GetSecondaryCommandBuffer();
+
+                GraphicsDevice.BeginSecondaryCommandBuffer(secondary);
+                RenderShadows(secondary, pointLightPasses[i / 6], i % 6, loadOp);
+                GraphicsDevice.DeviceAPI.vkEndCommandBuffer(secondary);
+                secondaries[i] = secondary;
+            });
+
+            GraphicsDevice.DeviceAPI.vkCmdExecuteCommands(frameInfo.CommandBuffer, (uint)passCount * 6, secondaries);
+#else
+            for (int i = 0; i < passCount * 6; i++)
+            {
+                RenderShadows(frameInfo.CommandBuffer, pointLightPasses[i / 6], i % 6);
+            }
 #endif
         }
 
-        private unsafe void MeshShadingPass(VkCommandBuffer commandBuffer, int index, PointLightUniform pointLight, Matrix4x4 CubeProjectionMatrix, Texture2DArray arrayTex)
+        private unsafe void MeshShadingPass(VkCommandBuffer commandBuffer, PointLightPassInfo pointLightPass)
         {
+            GraphicsDevice.BeginLabelCmd(commandBuffer, $"Point light: {pointLightPass.Index}");
+            Texture2DArray arrayTex = (Texture2DArray)_shadowDepthTextures.GetTexture(pointLightPass.Index);
 
             Span<Matrix4x4> viewMatrices = stackalloc Matrix4x4[6];
 
             for (int i = 0; i < 6; i++)
             {
-                viewMatrices[i] = GetViewMatrix(i, pointLight.Position.AsVector3());
+                viewMatrices[i] = GetViewMatrix(i, pointLightPass.PointLightInfo.Position.AsVector3());
             }
 
-            CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, POINT_SHADOWS_PUSH_CONSTANT_INDEX,  (ushort)(index * 6), CubeProjectionMatrix, viewMatrices);
+            CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, POINT_SHADOWS_PUSH_CONSTANT_INDEX,  (ushort)(pointLightPass.Index * 6), pointLightPass.CubeProjection, viewMatrices);
 
             bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawType.Mesh);
 
@@ -300,20 +331,21 @@ namespace VECS
 
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        private static void RenderShadows(VkCommandBuffer commandBuffer, int index, PointLightUniform pointLight, Texture2DArray arrayTex, Matrix4x4 cubeProjectionMatrix, int i, VkAttachmentLoadOp loadOp = VkAttachmentLoadOp.Clear)
+        private void RenderShadows(VkCommandBuffer commandBuffer, PointLightPassInfo pointLightPass, int i, VkAttachmentLoadOp loadOp = VkAttachmentLoadOp.Clear)
         {
-
-            Span<DepthOnlyPushConstants> pushBuffer = [new() { BufferSelect = POINT_SHADOWS_PUSH_CONSTANT_INDEX, MatrixStartIndex = (index * 6) + i }] ;
-            CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, 0.1f, cubeProjectionMatrix, GetViewMatrix(i, pointLight.Position.AsVector3()))
+            GraphicsDevice.BeginLabelCmd(commandBuffer, $"Point light: {pointLightPass.Index} Face: {i}");
+            Texture2DArray arrayTex = (Texture2DArray)_shadowDepthTextures.GetTexture(pointLightPass.Index);
+            Span<DepthOnlyPushConstants> pushBuffer = [new() { BufferSelect = POINT_SHADOWS_PUSH_CONSTANT_INDEX, MatrixStartIndex = (pointLightPass.Index * 6) + i }] ;
+            CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, 0.1f, pointLightPass.CubeProjection, GetViewMatrix(i, pointLightPass.PointLightInfo.Position.AsVector3()))
             {
                 ProjectionSelect = POINT_SHADOWS_PUSH_CONSTANT_INDEX,
-                ProjectionOffset = (ushort)((index * 6) + i),
+                ProjectionOffset = (ushort)((pointLightPass.Index * 6) + i),
                 LayerCount = 1
             };
 
-            //DebugDrawer.DrawLine(pointLight.Position.AsVector3(), GetViewMatrix(i, pointLight.Position.AsVector3()).Forward(), new Vector4(1f, 0f, 1f, 1f).ToVkColor());
             bool draw = CullShadow(commandBuffer, depthBufferCullInfo,DrawType.Vertex);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass");
@@ -323,6 +355,21 @@ namespace VECS
 
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
+        }
+
+        private struct PointLightPassInfo
+        {
+            public int Index;
+            public PointLightUniform PointLightInfo;
+            public Matrix4x4 CubeProjection;
+
+            public PointLightPassInfo(int index, PointLightUniform pointLight)
+            {
+                Index = index;
+                PointLightInfo = pointLight;
+                CubeProjection = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, pointLight.FarPlane);
+            }
         }
     }
 }

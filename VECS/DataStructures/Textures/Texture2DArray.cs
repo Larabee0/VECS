@@ -239,6 +239,7 @@ namespace VECS
             }
 
             GPUBuffer gpuBuffer = new(1, totalSize, VkBufferUsageFlags.TransferSrc, true, true, false);
+            gpuBuffer.SetDebugName($"{AssetName}_TEX2DARRAY_Staging_Buffer");
 
             VkBufferImageCopy[] copyCmds = new VkBufferImageCopy[MipMapCount * _imageExtent.depth];
             ulong offset = 0;

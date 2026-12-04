@@ -68,7 +68,7 @@ namespace VECS.LowLevel
             };
 
             GraphicsDevice.DeviceAPI.vkCreateSwapchainKHR(createInfo, null, out SwapChain).CheckResult("Failed to create swap chain!");
-
+            GraphicsDevice.SetObjectName(VkObjectType.SwapchainKHR, SwapChain.Handle, $"SwapChain_Created_Frame_{Presenter.FrameCount}");
             GraphicsDevice.DeviceAPI.vkGetSwapchainImagesKHR(SwapChain, out _imageCount);
 
             SwapChainImages = (VkImage*)NativeMemory.Alloc((uint)sizeof(VkImage) * _imageCount);

@@ -386,14 +386,22 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public VkRenderingAttachmentInfo GetAttachmentInfo(VkClearValue clear, VkAttachmentLoadOp loadOp = VkAttachmentLoadOp.Clear, VkAttachmentStoreOp storeOp = VkAttachmentStoreOp.Store)
         {
-            return new()
+            VkRenderingAttachmentInfo attachmentInfo = new()
             {
                 clearValue = clear,
-                imageLayout = CurrentLayout,
                 imageView = VkImageView,
                 loadOp = loadOp,
                 storeOp = storeOp,
+                imageLayout = _renderTargetType switch
+                {
+                    RenderTargetType.Colour => VkImageLayout.ColorAttachmentOptimal,
+                    RenderTargetType.Depth => VkImageLayout.DepthAttachmentOptimal,
+                    RenderTargetType.Stencil => VkImageLayout.StencilAttachmentOptimal,
+                    RenderTargetType.DepthStencil => VkImageLayout.DepthReadOnlyStencilAttachmentOptimal,
+                    _ => throw new NotImplementedException()
+                }
             };
+            return attachmentInfo;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

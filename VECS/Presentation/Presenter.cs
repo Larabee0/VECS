@@ -1,10 +1,14 @@
-﻿using System;
+﻿//#define PARALLEL_GLOBAL_MAPS
+#define PARALLEL_SECONDARY_VIEWS
+#define PARALLEL_MAIN_CAMERA
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.LowLevel;
@@ -59,6 +63,7 @@ namespace VECS
 
         private static Dictionary<int, Texture> _outputTextures = [];
         private static Dictionary<int, bool> _outputWrittenThisFrame = [];
+        private static HashSet<int> _outputTexturesWithMipMaps = [];
 
         internal Action PostPresentationUpdate;
         internal Action<int> PreGraphicsPipe;
@@ -77,29 +82,23 @@ namespace VECS
 
         public static bool NewSwapChain { get; private set; }
 
-        public static CameraOutputOverride CurrentCameraOutput
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void SetCameraViewportScissor(RendererFrameInfo frameInfo)
         {
-            get;
-            private set;
-        }
-
-        public static VkRect2D CurrentCameraScissor
-        {
-            get;
-            private set;
-        }
-
-        public static VkViewport CurrentCameraViewport
-        {
-            get;
-            private set;
+            SetCameraViewportScissor(frameInfo.CommandBuffer, frameInfo.CameraInfo);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetToCurrentCameraViewportScissor(VkCommandBuffer commandBuffer)
+        public static void SetCameraViewportScissor(VkCommandBuffer commandBuffer, RendererFrameInfo frameInfo)
         {
-            GraphicsDevice.DeviceAPI.vkCmdSetViewport(commandBuffer, 0, CurrentCameraViewport);
-            GraphicsDevice.DeviceAPI.vkCmdSetScissor(commandBuffer, 0, CurrentCameraScissor);
+            SetCameraViewportScissor(commandBuffer, frameInfo.CameraInfo);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void SetCameraViewportScissor(VkCommandBuffer commandBuffer, CameraOutput cameraOutput)
+        {
+            GraphicsDevice.DeviceAPI.vkCmdSetViewport(commandBuffer, 0, cameraOutput.Viewport);
+            GraphicsDevice.DeviceAPI.vkCmdSetScissor(commandBuffer, 0, cameraOutput.Scissor);
         }
 
         public Presenter()
@@ -178,8 +177,20 @@ namespace VECS
         private static void InteralSwapChainRecreate()
         {
             var display0Target = RenderGraph.GetResource("Display_0_Ouput_Tex");
-            _outputTextures[Display0Src] = display0Target.Target.First;
+            AddOrUpdateOutputTexture(Display0Src, display0Target.Target.First);
+        }
 
+        public static void AddOrUpdateOutputTexture(int textureId, Texture texture)
+        {
+            if (_outputTextures.TryGetValue(textureId, out var current) && current == texture) return;
+            
+            _outputTexturesWithMipMaps.Remove(textureId);
+            _outputTextures[textureId] = texture;
+            
+            if (texture.MipMapCount > 1)
+            {
+                _outputTexturesWithMipMaps.Add(textureId);
+            }
         }
 
         /// <summary>
@@ -314,8 +325,9 @@ namespace VECS
             return Entity.Null;
         }
 
-        private static void SetCameraViewPort(EntityManager entityManager, Entity entity)
+        private static CameraOutput GetCameraInfo(EntityManager entityManager, Entity entity)
         {
+            CameraOutput output = default;
             if (entityManager.HasComponent<CameraOutputOverride>(entity, out var signature))
             {
                 var cameraOutputOverride = entityManager.GetComponent<CameraOutputOverride>(signature);
@@ -336,16 +348,13 @@ namespace VECS
                             break;
                     }
 
-                    CurrentCameraScissor = new(0, 0, (uint)outputRT.Width, (uint)outputRT.Height);
+                    output.Scissor = new(0, 0, (uint)outputRT.Width, (uint)outputRT.Height);
 
                     var rect = CreateViewportRectForCamera(outputRT.Width, outputRT.Height, cameraOutputOverride.ViewportRect);
 
-                    CurrentCameraViewport = CreateViewport(rect, 0, 1);
+                    output.Viewport = CreateViewport(rect, 0, 1);
 
-                    if (!_outputTextures.ContainsKey(cameraOutputOverride.TargetTexture))
-                    {
-                        _outputTextures[cameraOutputOverride.TargetTexture] = outputRT;
-                    }
+                    AddOrUpdateOutputTexture(cameraOutputOverride.TargetTexture, outputRT);
                 }
                 else
                 {
@@ -353,22 +362,31 @@ namespace VECS
                     Debug.Assert(cameraOutputOverride.DisplayIndex < SwapChain.SwapChainsForPresent.Length);
                     var targetDisplay = SwapChain.SwapChainsForPresent[cameraOutputOverride.DisplayIndex];
 
-                    CurrentCameraScissor = targetDisplay.Scissor;
+                    output.Scissor = targetDisplay.Scissor;
 
                     var rect = CreateViewportRectForCamera(targetDisplay.SwapChainExtent.width, targetDisplay.SwapChainExtent.height, cameraOutputOverride.ViewportRect);
 
-                    CurrentCameraViewport = CreateViewport(rect, targetDisplay.Viewport.minDepth, targetDisplay.Viewport.maxDepth);
+                    output.Viewport = CreateViewport(rect, targetDisplay.Viewport.minDepth, targetDisplay.Viewport.maxDepth);
 
                 }
 
-                CurrentCameraOutput = cameraOutputOverride;
+                output.CameraInfo = cameraOutputOverride;
 
             }
             else
             {
-                CurrentCameraScissor = SwapChain.MainSwapChainData.Scissor;
-                CurrentCameraViewport = SwapChain.MainSwapChainData.Viewport;
+                output.Scissor = SwapChain.MainSwapChainData.Scissor;
+                output.Viewport = SwapChain.MainSwapChainData.Viewport;
+                output.CameraInfo = new()
+                {
+                    ViewportRect =new(0, 0, 1, 1),
+                    TargetTexture = 0,
+                    DisplayIndex = 0,
+                    OutputType = OutputType.Tex2D
+                };
             }
+
+            return output;
         }
 
         private static LightingInfo GetDefaultWorldLighting(int frameIndex)
@@ -434,55 +452,26 @@ namespace VECS
             }
         }
 
+        private readonly Queue<Task> GraphicsPipeWaiters = new();
+
         private void GraphicsPipe(int imageIndex)
         {
-            VkCommandBuffer mainCmdBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
-            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, mainCmdBuffer.Handle, "Early-Frame Cmd Buffer");
-            GraphicsDevice.BeginPrimaryCommandBuffer(mainCmdBuffer);
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Start Frame Buffer Fill Cmds");
-            GPUBufferExtensions.PlaybackFillBufferCmds(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
+            Debug.Assert(GraphicsPipeWaiters.Count == 0);
+            ulong nextSemaphoreWait = (ulong)TimelineGuide.StartQueue;
+            VkCommandBuffer commandBuffer = VkCommandBuffer.Null;
+            if (TextureExtensions.AnyPendingTextureCommand() || GPUBufferExtensions.AnyPendingTextureCommand())
+            {
+                commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+                GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Pre-Render_Cmd_Buffer");
+                GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
 
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Start Frame Buffer Copy Cmds");
-            GPUBufferExtensions.PlaybackCopyBuffersCmds(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
+                GPUBufferExtensions.PlaybackAllBufferCmds(commandBuffer);
+                TextureExtensions.PlaybackAllTextureCommand(commandBuffer);
+                GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+                AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait + 1, "Pre-Render Asset Cmds");
+                nextSemaphoreWait++;
+            }
 
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Start Frame Image Copy Cmds");
-            TextureExtensions.PlaybackCopyCmds(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Start Frame Mip Map Generation");
-            TextureExtensions.PlaybackMipmapGenCmds(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Start Frame Image Layouts");
-            TextureExtensions.PlaybackSetLayoutCmds(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(mainCmdBuffer);
-
-            CommandBufferSubmitInfo submitInfo = CommandBufferSubmitInfo.WaitSignal
-            (
-                mainCmdBuffer,
-                new()
-                {
-                    semaphore = AdvancedSubmission.MainTimelineSemaphore,
-                    value = TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.StartQueue, SemaphoreValue),
-                    stageMask = VkPipelineStageFlags2.AllCommands
-                },
-                new()
-                {
-                    semaphore = AdvancedSubmission.MainTimelineSemaphore,
-                    value = TimelineSemaphore.GetTimelineStageValue((ulong)TimelineGuide.StartQueue + 1, SemaphoreValue),
-                    stageMask = VkPipelineStageFlags2.AllCommands
-                }
-            );
-
-            AdvancedSubmission.EnqueueCommandBuffer(submitInfo, "Early-Frame Submit");
-
-            //SwapChain.MainSwapChainData.SetImageLayout(commandBuffer, imageIndex, VkImageLayout.TransferDstOptimal);
-            mainCmdBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
-            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, mainCmdBuffer.Handle, "Main-Frame Cmd Buffer");
-            GraphicsDevice.BeginPrimaryCommandBuffer(mainCmdBuffer);
 
             PreGraphicsPipe?.Invoke(FrameIndex);
 
@@ -501,79 +490,132 @@ namespace VECS
             LightingInfo lightingInfo = GetDefaultWorldLighting(FrameIndex);
             UpdateCamerasDefaultWorld(FrameIndex);
             var mainCameraEntity = GetMainCamera(out int cameraCount, out Camera mainCamera);
-            RendererFrameInfo mainCameraFrameInfo = CreateRendererFrameInfoForCamera(deltaTime, mainCamera.CameraIndex, mainCmdBuffer, mainCamera, lightingInfo);
-            
-            mainCameraFrameInfo = new(mainCameraFrameInfo, new VkRect2D(0, 0, Application.MainWindow.WindowExtent.width, Application.MainWindow.WindowExtent.height));
-            
-            RenderCallback?.Invoke(mainCameraFrameInfo);
-            ulong semaphoreOffset = 1;
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Render Graph Fixed Maps");
-            RenderGraph.Execute(mainCameraFrameInfo, semaphoreOffset, PassCategory.FixedMap);
-            ulong maxPassSemaphoreValue = RenderGraph.GetMaxPassRelativeSemaphoreValue();
-            semaphoreOffset += maxPassSemaphoreValue;
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-            for (int i = 0; i < cameraCount; i++)
+#if PARALLEL_GLOBAL_MAPS
+            if (RenderCallback != null)
             {
-                if (i == mainCamera.CameraIndex)
+                commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+                GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Render_Callback_Cmd_Buffer");
+                GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+            }
+#else
+
+            commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Render_Callback_FixedMap_Cmd_Buffer");
+            GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+#endif
+            RendererFrameInfo mainCameraFrameInfo = CreateRendererFrameInfoForCamera(deltaTime, mainCamera.CameraIndex, commandBuffer, mainCamera, lightingInfo);
+            var mainCameraInfo = GetCameraInfo(World.DefaultWorld.EntityManager, mainCameraEntity);
+            mainCameraFrameInfo = new(mainCameraFrameInfo, mainCameraInfo);
+            RenderCallback?.Invoke(mainCameraFrameInfo);
+#if PARALLEL_GLOBAL_MAPS
+            nextSemaphoreWait += RenderGraph.ExecuteParallel(mainCameraFrameInfo, nextSemaphoreWait, out Task fixedMapWaiter, PassCategory.GlobalMap);
+            GraphicsPipeWaiters.Enqueue(fixedMapWaiter);
+#else
+            nextSemaphoreWait += RenderGraph.Execute(mainCameraFrameInfo, nextSemaphoreWait, PassCategory.GlobalMap);
+#endif
+#if PARALLEL_GLOBAL_MAPS
+            if (RenderCallback != null)
+            {
+                GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+                AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Render Callback Cmds");
+                nextSemaphoreWait++;
+            }
+#else
+            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+            AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Render Callback Cmds");
+            nextSemaphoreWait++;
+#endif
+
+            if (cameraCount > 1)
+            {
+                commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+                GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Pre-Main_Camera_Cmd_Buffer");
+                GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+
+                for (int i = 0; i < cameraCount; i++)
                 {
-                    continue;
+                    if (i == mainCamera.CameraIndex)
+                    {
+                        continue;
+                    }
+                    else
+                    {
+                        var secondaryCameraEntity = GetCamera(i, out var secondaryCamera);
+                        var secondaryCameraInfo = GetCameraInfo(World.DefaultWorld.EntityManager, secondaryCameraEntity);
+
+                        EngineBuffers.CameraDataBuffer.HostBuffer[secondaryCamera.CameraIndex].Width = secondaryCameraInfo.Viewport.width;
+                        EngineBuffers.CameraDataBuffer.HostBuffer[secondaryCamera.CameraIndex].Height = secondaryCameraInfo.Viewport.height;
+                        RendererFrameInfo secondaryCameraFrameInfo = CreateRendererFrameInfoForCamera(deltaTime, secondaryCamera.CameraIndex, commandBuffer, secondaryCamera, lightingInfo);
+                        secondaryCameraFrameInfo = new(secondaryCameraFrameInfo, secondaryCameraInfo);
+#if PARALLEL_SECONDARY_VIEWS
+                        nextSemaphoreWait += RenderGraph.ExecuteParallel(secondaryCameraFrameInfo, nextSemaphoreWait, out Task secondaryWaiter, PassCategory.SecondaryView);
+                        GraphicsPipeWaiters.Enqueue(secondaryWaiter);
+#else
+                        nextSemaphoreWait += RenderGraph.Execute(secondaryCameraFrameInfo, nextSemaphoreWait, PassCategory.SecondaryView);
+#endif
+                        CopyFromRendererMainColourToOutputImage(commandBuffer, secondaryCameraInfo);
+                    }
                 }
-                else
+                if (HasMipmapsToUpdate())
                 {
-                    var secondaryCameraEntity = GetCamera(i, out var secondaryCamera);
-                    SetCameraViewPort(World.DefaultWorld.EntityManager, secondaryCameraEntity);
-
-                    EngineBuffers.CameraDataBuffer.HostBuffer[secondaryCamera.CameraIndex].Width = CurrentCameraViewport.width;
-                    EngineBuffers.CameraDataBuffer.HostBuffer[secondaryCamera.CameraIndex].Height = CurrentCameraViewport.height;
-                    RendererFrameInfo secondaryCameraFrameInfo = CreateRendererFrameInfoForCamera(deltaTime, secondaryCamera.CameraIndex, mainCmdBuffer, secondaryCamera, lightingInfo);
-                    secondaryCameraFrameInfo = new(secondaryCameraFrameInfo, CurrentCameraScissor);
-
-                    RenderGraph.Execute(secondaryCameraFrameInfo, semaphoreOffset, PassCategory.SecondaryView);
-
-                    CopyFromRendererMainColourToOutputImage(mainCmdBuffer);
-
-                    semaphoreOffset += maxPassSemaphoreValue;
+                    GraphicsDevice.BeginLabelCmd(commandBuffer, "Pre-Main Camera Output MipMap Gen");
+                    OutputMipmapGen(commandBuffer);
+                    GraphicsDevice.EndLabelCmd(commandBuffer);
                 }
+                GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+                AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Pre-Main Camrea Cmds");
+                nextSemaphoreWait++;
             }
 
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Pre-Main Camera Output MipMap Gen");
-            OutputMipmapGen(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-            semaphoreOffset++;
-
-            SetCameraViewPort(World.DefaultWorld.EntityManager, mainCameraEntity);
-            EngineBuffers.CameraDataBuffer.HostBuffer[mainCamera.CameraIndex].Width = CurrentCameraViewport.width;
-            EngineBuffers.CameraDataBuffer.HostBuffer[mainCamera.CameraIndex].Height = CurrentCameraViewport.height;
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Render Graph Main Camera");
-            RenderGraph.Execute(mainCameraFrameInfo, semaphoreOffset, PassCategory.MainView);
-            CopyFromRendererPostProcessingToOutputImage(mainCmdBuffer, Display0Src);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-            semaphoreOffset += maxPassSemaphoreValue;
+            EngineBuffers.CameraDataBuffer.HostBuffer[mainCamera.CameraIndex].Width = mainCameraInfo.Viewport.width;
+            EngineBuffers.CameraDataBuffer.HostBuffer[mainCamera.CameraIndex].Height = mainCameraInfo.Viewport.height;
+            commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
+#if PARALLEL_MAIN_CAMERA
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "End_Frame_Cmd_Buffer");
+#else
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Main-Camera_Cmd_Buffer");
+#endif
+            GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
+#if PARALLEL_MAIN_CAMERA
+            nextSemaphoreWait += RenderGraph.ExecuteParallel(new(mainCameraFrameInfo,commandBuffer), nextSemaphoreWait, out Task mainWaiter, PassCategory.MainView);
+            GraphicsPipeWaiters.Enqueue(mainWaiter);
+#else
+            nextSemaphoreWait += RenderGraph.Execute(new(mainCameraFrameInfo,commandBuffer), nextSemaphoreWait, PassCategory.MainView);
+#endif
+            CopyFromRendererPostProcessingToOutputImage(commandBuffer, Display0Src);
             
             // imgui Overlay
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "IMGUI Pass");
-            var imguiFrameInfo = new RendererFrameInfo(mainCameraFrameInfo, mainCmdBuffer);
-            _imgui.Draw(imguiFrameInfo);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "IMGUI Overlay");
-            _imgui.OverlayToActiveTarget(imguiFrameInfo, RenderGraph.GetResource("Display_0_Ouput_Tex"));
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Post Main Camera Output MipMap Gen");
-            OutputMipmapGen(mainCmdBuffer);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-
+            var imguiFrameInfo = new RendererFrameInfo(mainCameraFrameInfo, commandBuffer);
+            bool drewIMGUI = _imgui.Draw(imguiFrameInfo);
+            if (drewIMGUI)
+            {
+                _imgui.OverlayToActiveTarget(imguiFrameInfo, RenderGraph.GetResource("Display_0_Ouput_Tex"));
+            }
+            if (HasMipmapsToUpdate())
+            {
+                GraphicsDevice.BeginLabelCmd(commandBuffer, "Post Main Camera Output MipMap Gen");
+                OutputMipmapGen(commandBuffer);
+                GraphicsDevice.EndLabelCmd(commandBuffer);
+            }
             // output textures must be in transfer src for swapchain present.
-            GraphicsDevice.BeginLabelCmd(mainCmdBuffer, "Set outputs transfer src");
-            _outputTextures[Display0Src].SetImageLayoutAuto(mainCmdBuffer, VkImageLayout.TransferSrcOptimal);
-            GraphicsDevice.EndLabelCmd(mainCmdBuffer);
-            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(mainCmdBuffer);
-            AdvancedSubmission.SubmitGraphicsQueue(mainCmdBuffer, SemaphoreValue, (ulong)TimelineGuide.StartQueue + 1, (ulong)TimelineGuide.SwapChainPrepare);
+            GraphicsDevice.BeginLabelCmd(commandBuffer, "Set Outputs TransferSrc");
+            _outputTextures[Display0Src].SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferSrcOptimal);
+            GraphicsDevice.EndLabelCmd(commandBuffer);
+            GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
+            AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, (ulong)TimelineGuide.SwapChainPrepare, "End of Frame Command Buffer");
+            while (GraphicsPipeWaiters.TryDequeue(out var waiter))
+            {
+                waiter?.Wait();
+            }
 
             // Play back Write Cmds generated during frame from CPU to GPU Buffers
             // this is an optimisation to avoid double writes
             GPUBufferExtensions.PlaybackWriteBufferCmds();
+        }
+
+        private static bool HasMipmapsToUpdate()
+        {
+            return _outputTexturesWithMipMaps.Count != 0 && _outputTexturesWithMipMaps.Overlaps(_outputWrittenThisFrame.Keys);
         }
 
         private static void OutputMipmapGen(VkCommandBuffer commandBuffer)
@@ -590,27 +632,27 @@ namespace VECS
             }
         }
 
-        private void CopyFromRendererMainColourToOutputImage(VkCommandBuffer commandBuffer)
+        private void CopyFromRendererMainColourToOutputImage(VkCommandBuffer commandBuffer, CameraOutput cameraOutput)
         {
-            if (!_outputTextures.TryGetValue(CurrentCameraOutput.TargetTexture, out var image))
+            if (!_outputTextures.TryGetValue(cameraOutput.CameraInfo.TargetTexture, out var image))
             {
-                Debug.Assert(false, $"Missing output Texture: {CurrentCameraOutput.TargetTexture.GetPropertyIdString()}");
+                Debug.Assert(false, $"Missing output Texture: {cameraOutput.CameraInfo.TargetTexture.GetPropertyIdString()}");
                 return;
             }
 
             image.SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferDstOptimal);
 
-            switch (CurrentCameraOutput.OutputType)
+            switch (cameraOutput.CameraInfo.OutputType)
             {
                 case OutputType.Tex2D:
                     _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height), VkImageAspectFlags.Color);
                     break;
                 case OutputType.TexCube:
-                    _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height),CurrentCameraOutput.CubemapFace, VkImageAspectFlags.Color);
+                    _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height), cameraOutput.CameraInfo.CubemapFace, VkImageAspectFlags.Color);
                     break;
             }
 
-            _outputWrittenThisFrame[CurrentCameraOutput.TargetTexture] = true;
+            _outputWrittenThisFrame[cameraOutput.CameraInfo.TargetTexture] = true;
         }
 
         private void CopyFromRendererPostProcessingToOutputImage(VkCommandBuffer commandBuffer, int outputId)
@@ -622,6 +664,7 @@ namespace VECS
             }
 
             image.SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferDstOptimal);
+            _renderer.PostProcessingAttachment.Target.SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferSrcOptimal);
             _renderer.BlitFromPostProcessingColour(commandBuffer, image._vkImage, image.Width, image.Height, VkImageAspectFlags.Color);
 
         }

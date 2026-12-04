@@ -78,6 +78,7 @@ namespace VECS.ECS.Presentation
                     var entities = _pointLightShadowQuery.GetEntities();
 
                     hostBuffer.Realloc((uint)entities.Count);
+                    hostBuffer.SetDebugName("PointLightBuffer");
                     frameInfo.PointLightShadowCount = entities.Count;
                     UpdatePLBuffer(entityManager, ref plCount, entities, hostBuffer.HostBuffer);
                 }
@@ -86,6 +87,7 @@ namespace VECS.ECS.Presentation
                     var entities = _pointLightUpdateQuery.GetEntities();
                     
                     hostBuffer.Realloc((uint)(frameInfo.PointLightShadowCount + entities.Count));
+                    hostBuffer.SetDebugName("PointLightBuffer");
 
                     frameInfo.PointLightCount = entities.Count;
                     UpdatePLBuffer(entityManager, ref plCount, entities, hostBuffer.HostBuffer);
@@ -106,8 +108,6 @@ namespace VECS.ECS.Presentation
                 if (entityManager.GetComponent(entities[i], out LocalToWorld ltw) && entityManager.GetComponent(entities[i], out PointLight pointLight))
                 {
                     hostBuffer[plCount] = new(ltw.Value.Translation,pointLight);
-
-                    
                 }
             }
         }

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Numerics;
 using VECS.ECS;
+using VECS.ECS.Presentation;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 
@@ -79,10 +80,10 @@ namespace VECS
 
         public void StartForwardRendering(RendererFrameInfo frameInfo, VkAttachmentLoadOp colourLoad)
         {
-            StartForwardRendering(frameInfo.CommandBuffer, colourLoad);
+            StartForwardRendering(frameInfo.CommandBuffer, frameInfo.CameraInfo, colourLoad);
         }
 
-        public void StartForwardRendering(VkCommandBuffer commandBuffer, VkAttachmentLoadOp colourLoad, bool onlyMainAttachment = false, bool noDepth = false)
+        public void StartForwardRendering(VkCommandBuffer commandBuffer, CameraOutput cameraInfo, VkAttachmentLoadOp colourLoad, bool onlyMainAttachment = false, bool noDepth = false)
         {
             if (MainColourAttachment.CurrentLayout == VkImageLayout.TransferSrcOptimal)
             {
@@ -103,7 +104,7 @@ namespace VECS
 
             MainColourAttachment.BeginRenderingMultiAttachment(commandBuffer, 1, colourAttachments, DepthAttachment.GetAttachmentInfo());
 
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(commandBuffer, cameraInfo);
         }
 
         public void EndForwardRendering(RendererFrameInfo frameInfo)
@@ -120,10 +121,10 @@ namespace VECS
             DepthAttachment.Target.SetImageLayoutAuto(commandBuffer, VkImageLayout.DepthAttachmentOptimal);
         }
 
-        public unsafe void BeginDepthOnlyRendering(VkCommandBuffer commandBuffer, VkAttachmentLoadOp loadOp)
+        public void BeginDepthOnlyRendering(VkCommandBuffer commandBuffer, CameraOutput cameraInfo, VkAttachmentLoadOp loadOp)
         {
             DepthAttachment.BeginRenderingOnlyAttachment(commandBuffer, loadOp);
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(commandBuffer, cameraInfo);
         }
 
         public void EndDepthOnlyRendering(VkCommandBuffer commandBuffer)

@@ -79,6 +79,7 @@ namespace VECS.ECS.Presentation
                     var entities = _spotLightShadowQuery.GetEntities();
 
                     hostBuffer.Realloc((uint)entities.Count);
+                    hostBuffer.SetDebugName("SpotLightBuffer");
                     frameInfo.SpotLightShadowCount = entities.Count;
                     UpdateSLBuffer(entityManager, ref slCount, entities, hostBuffer.HostBuffer);
                 }
@@ -87,6 +88,7 @@ namespace VECS.ECS.Presentation
                     var entities = _spotLightUpdateQuery.GetEntities();
 
                     hostBuffer.Realloc((uint)(frameInfo.SpotLightShadowCount + entities.Count));
+                    hostBuffer.SetDebugName("SpotLightBuffer");
 
                     frameInfo.SpotLightCount = entities.Count;
                     UpdateSLBuffer(entityManager, ref slCount, entities, hostBuffer.HostBuffer);

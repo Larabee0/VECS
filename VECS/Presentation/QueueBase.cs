@@ -50,6 +50,8 @@ namespace VECS
         private uint _meshTaskOffset;
         protected readonly ConcurrentDictionary<int, BufferRegion> _drawBatches = new();
 
+        protected int[] _drawBatchExecuteOrder = [];
+
         public int DrawCount => _indirectDrawCalls.Length;
 
         public bool HasMeshShaders { get; private set;  }
@@ -215,6 +217,8 @@ namespace VECS
                 batchOffset += value.Count;
             }
 
+            SortDrawBatches();
+
             _materialIslands.TrimExcess();
             Array.Resize(ref _indirectDrawCalls, _materialIslands.Count);
             if (GraphicsDevice.MeshShading)
@@ -281,12 +285,33 @@ namespace VECS
                 batchOffset += value.Count;
             }
 
+            SortDrawBatches();
+
             _materialIslands.TrimExcess();
             Array.Resize(ref _indirectDrawCalls, _materialIslands.Count);
             if (GraphicsDevice.MeshShading)
             {
                 Array.Resize(ref _meshDrawCalls, _materialIslands.Count);
             }
+        }
+
+        protected void SortDrawBatches()
+        {
+            Array.Resize(ref _drawBatchExecuteOrder, _drawBatches.Count);
+            int i = 0;
+            foreach (var key in _drawBatches.Keys)
+            {
+                _drawBatchExecuteOrder[i++] = key;
+            }
+
+            Array.Sort(_drawBatchExecuteOrder, (a, b) =>
+            {
+                var AstageCount = AssetDataBase<GraphicsPipeline>.GetHashed(a).ShaderStageCount;
+                var BstageCount = AssetDataBase<GraphicsPipeline>.GetHashed(b).ShaderStageCount;
+                var compare = AstageCount.CompareTo(BstageCount);
+                if (compare != 0) return compare;
+                return _drawBatches[a].Count.CompareTo(_drawBatches[b].Count);
+            });
         }
 
         internal void SetMaterialBufferRegions()
@@ -393,23 +418,25 @@ namespace VECS
             if (drawMode == DrawType.None) return;
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Draw {AssetName} Queue");
             // draw batches/draw calls do not align
-            foreach (var drawCall in _drawBatches)
+
+            for (int i = 0; i < _drawBatchExecuteOrder.Length; i++)
             {
-                var region = drawCall.Value;
-                var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(drawCall.Key);
+                int key = _drawBatchExecuteOrder[i];
+                var region = _drawBatches[key];
+                var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(key);
                 pipeline.PushConstants.SetPushConstantUInt(ShaderProperties.CameraIndex_PushConstantId, pushConstantIndex, _targetCamera);
                 if (pipeline.IsMeshShader && (DrawType.Mesh | drawMode) == drawMode)
                 {
-                    var cmds = _meshDrawCalls.AsSpan(region.StartIndex,region.Count);
+                    var cmds = _meshDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawMeshCommandsPushConstantOverride(pushConstantIndex, commandBuffer, cmds, region.Count, cullMode);
                 }
-                else if(!pipeline.IsMeshShader && (DrawType.Vertex | drawMode) == drawMode)
+                else if (!pipeline.IsMeshShader && (DrawType.Vertex | drawMode) == drawMode)
                 {
                     var cmds = _indirectDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawCommandsPushConstantOverride(pushConstantIndex, commandBuffer, cmds, region.Count, indirectCmds, cullMode);
                 }
-                
             }
+
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
@@ -419,10 +446,11 @@ namespace VECS
             if (drawMode == DrawType.None) return;
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Draw {AssetName} Queue");
             // draw batches/draw calls do not align
-            foreach (var drawCall in _drawBatches)
+            for (int i = 0; i < _drawBatchExecuteOrder.Length; i++)
             {
-                var region = drawCall.Value;
-                var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(drawCall.Key);
+                int key = _drawBatchExecuteOrder[i];
+                var region = _drawBatches[key];
+                var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(key);
                 if (pipeline.IsMeshShader && (DrawType.Mesh | drawMode) == drawMode)
                 {
                     var cmds = _meshDrawCalls.AsSpan(region.StartIndex, region.Count);
@@ -440,22 +468,9 @@ namespace VECS
         internal bool Cull(VkCommandBuffer commandBuffer, CullData cullData, SwapChainBuffer<VECSDrawIndexIndirectCommand> indirectCmdBuffer)
         {
             if (!HasVertexShaders || _queueCount == 0) return false;
-            VkBufferMemoryBarrier2 barrier = new()
-            {
-                buffer = indirectCmdBuffer.ActiveVkBuffer,
-                offset = indirectCmdBuffer.UInstanceSize32 * (uint)_commandBufferOffset,
-                size = indirectCmdBuffer.UInstanceSize32 * (uint)_queueCount,
-                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                srcAccessMask = VkAccessFlags2.IndirectCommandRead,
-                dstAccessMask = VkAccessFlags2.ShaderWrite,
-                srcStageMask = VkPipelineStageFlags2.DrawIndirect,
-                dstStageMask = VkPipelineStageFlags2.ComputeShader,
-            };
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Cull {AssetName} Queue");
 
-            MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, barrier, VkPipelineStageFlags2.DrawIndirect, VkPipelineStageFlags2.ComputeShader);
             FustrumCull.Cull(commandBuffer, Presenter.FrameIndex, cullData, (uint)_commandBufferOffset, (uint)_queueCount, indirectCmdBuffer, EngineBuffers.TryGetBuffer(ShaderProperties.BoundsBufferId));
 
             GraphicsDevice.EndLabelCmd(commandBuffer);

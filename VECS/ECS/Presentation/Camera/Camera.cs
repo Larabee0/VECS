@@ -54,9 +54,17 @@ namespace VECS.ECS.Presentation
         public int TargetTexture;
         public int DisplayIndex;
 
+        public OutputType OutputType;
         public uint CubemapFace;
 
-        public OutputType OutputType;
+    }
+
+    public struct CameraOutput
+    {
+        public CameraOutputOverride CameraInfo;
+
+        public VkRect2D Scissor;
+        public VkViewport Viewport;
     }
 
     public enum OutputType

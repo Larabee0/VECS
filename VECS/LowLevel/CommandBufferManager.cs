@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Vortice.Vulkan;
 
 namespace VECS.LowLevel
@@ -57,6 +58,8 @@ namespace VECS.LowLevel
                 _primaryCommandBuffers[i] = new VkCommandBuffer[INITIAL_ALLOCATION_COUNT];
                 _secondaryCommandBuffers[i] = new VkCommandBuffer[INITIAL_ALLOCATION_COUNT];
             }
+
+            GraphicsDevice.SetObjectName(VkObjectType.CommandPool, CommandPool.Handle, $"Thread_'{Thread.CurrentThread.Name}'");
             AllocateCommandBuffers();
         }
 

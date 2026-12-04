@@ -1,8 +1,10 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -89,7 +91,7 @@ namespace VECS
 
         public abstract bool SetShadowTexture(int i, int resolution);
 
-        internal unsafe void ClearImage(RendererFrameInfo frameInfo, int textureIndex)
+        internal unsafe void ClearImage(RendererFrameInfo frameInfo, int textureIndex, QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (_clearImages[textureIndex]) return;
 
@@ -100,10 +102,18 @@ namespace VECS
 
             VkClearDepthStencilValue clearValue = new(1, 0);
             VkImageSubresourceRange subresourceRange = texture.GetSubresourceRange();
-
-            texture.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.TransferDstOptimal);
-
+            var hash = texture.Hash;
+            if (barrierTracker.TryGetValue(hash, out var oldLayout) && oldLayout != VkImageLayout.TransferDstOptimal)
+            {
+               MemoryBarrierHelper.ImageMemoryBarrier(frameInfo.CommandBuffer,texture.GetImageLayoutBarrierAuto(oldLayout, VkImageLayout.TransferDstOptimal));
+               barrierTracker.AddAndReplaceUnsafely(ref hash, VkImageLayout.TransferDstOptimal);
+            }
             GraphicsDevice.DeviceAPI.vkCmdClearDepthStencilImage(frameInfo.CommandBuffer, texture._vkImage, VkImageLayout.TransferDstOptimal, &clearValue, 1, &subresourceRange);
+
+            MemoryBarrierHelper.ImageMemoryBarrier(frameInfo.CommandBuffer, texture.GetImageLayoutBarrierAuto(VkImageLayout.TransferDstOptimal, VkImageLayout.DepthAttachmentOptimal));
+            barrierTracker.AddAndReplaceUnsafely(ref hash, VkImageLayout.DepthAttachmentOptimal);
+            
+
             GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
         }
 

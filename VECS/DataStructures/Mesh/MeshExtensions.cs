@@ -455,7 +455,7 @@ namespace VECS
             }
 
             buffer = new GPUBuffer(attributeStride == 12 ? 16 : attributeStride, (uint)meshletVertexCount, MESH_SHADER_VERTEX_BUFFER_FLAGS, false, false, true);
-            GraphicsDevice.SetObjectName(VkObjectType.Buffer, buffer.VkBuffer.Handle, $"{srcMesh.AssetName}_Meshlet_{attribute}_Buffer");
+            GraphicsDevice.SetObjectName(VkObjectType.Buffer, buffer.VkBuffer.Handle, $"{srcMesh.AssetName}_Meshlet_{attribute}");
             buffer.TryAllocHostBuffer(false);
 
             MeshletCopyVertexDataToGPUBuffer(srcMesh, subMeshes, submeshMeshletDatas, attribute, buffer, attributeStride);
@@ -745,7 +745,7 @@ namespace VECS
 
             if (src.CPU_Dellocated)
             {
-                var cmd = GraphicsDevice.BeginSingleTimeMainPipe();
+                var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
                 var srcVertexBuffers = src._vertexBuffers;
                 var dstVertexBuffers = dst._vertexBuffers;
                 for (int i = 0; i < src.AllAttributesInOrder.Length; i++)
@@ -755,7 +755,7 @@ namespace VECS
                 }
 
                 src.IndexBuffer.CopyTo(cmd.CommandBuffer, dst.IndexBuffer);
-                GraphicsDevice.EndSingleTimeMainPipe(cmd);
+                GraphicsDevice.EndSingleTime(cmd);
                 dst.ReadAllBuffers();
             }
             else

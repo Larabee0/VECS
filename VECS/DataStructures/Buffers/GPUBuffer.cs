@@ -146,7 +146,7 @@ namespace VECS
                 }
                 allocationInfo.flags = VmaAllocationCreateFlags.HostAccessSequentialWrite;
             }
-            else if(_persistentStagingBuffer)
+            if(_persistentStagingBuffer)
             {
                 _stagingBuffer = new(_instanceSize, _instanceCount, VkBufferUsageFlags.TransferSrc | VkBufferUsageFlags.TransferDst, true, preventHostAllocation, false);
             }
@@ -192,6 +192,10 @@ namespace VECS
         public void SetDebugName(string name)
         {
             GraphicsDevice.SetObjectName(VkObjectType.Buffer,VkBuffer.Handle, name);
+            if (_persistentStagingBuffer)
+            {
+                GraphicsDevice.SetObjectName(VkObjectType.Buffer, _stagingBuffer.VkBuffer.Handle, $"{name}_Persistent_Staging_Buffer");
+            }
         }
 
         public unsafe void Dispose()

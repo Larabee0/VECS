@@ -1,7 +1,11 @@
-﻿using System;
+﻿using BepuUtilities.Collections;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using VECS.ECS.Presentation;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 
 namespace VECS
@@ -142,7 +146,7 @@ namespace VECS
                 (
                     "DepthPrePass",
                     PassType.Render,
-                    PassCategory.PreRendering,
+                    PassCategory.Opaque,
                     [
                         new RenderPassAttachmentUsageInfo("MainDepthAttachment", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined)
                     ],
@@ -187,10 +191,10 @@ namespace VECS
                     ],
                     [
                         "SSAOPass",
-                        "DeferredObjectsPass",
                         "SpotLightShadows",
                         "PointLightShadows",
-                        "DirectionalLightShadows"
+                        "DirectionalLightShadows",
+                        "DeferredObjectsPass",
                     ],
                     DeferredCompositePass,
                     (f) => _deferredQueue.CommandCount != 0 || !MainColourAttachment.IsCleared
@@ -210,7 +214,7 @@ namespace VECS
                         new RenderPassAttachmentUsageInfo("SpotLightShadowAttachments", VkImageLayout.ShaderReadOnlyOptimal, VkImageLayout.Undefined)
                     ],
                     [
-                        "ForwardDepthOnlyPass",
+                        "DepthPrePass",
                         "SpotLightShadows",
                         "PointLightShadows",
                         "DirectionalLightShadows",
@@ -308,25 +312,24 @@ namespace VECS
             _passes.ForEach(p => p.PrePresent());
         }
 
-        public unsafe void Render(RendererFrameInfo frameInfo, int imageIndex)
+        public void Render(RendererFrameInfo frameInfo, int imageIndex)
         {
 
         }
 
-        private void ForwardPass(RendererFrameInfo frameInfo)
+        private void ForwardPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (_forwardQueue.CommandCount > 0)
             {
                 DrawBlob.SetTargetCamera(_forwardQueue, frameInfo.TargetCamera);
                 DrawBlob.Cull(_forwardQueue, frameInfo.CommandBuffer, frameInfo.CullData);
-                StartForwardRendering(frameInfo.CommandBuffer, VkAttachmentLoadOp.Load);
+                StartForwardRendering(frameInfo.CommandBuffer,frameInfo.CameraInfo, VkAttachmentLoadOp.Load);
                 DrawBlob.Execute(_forwardQueue, frameInfo.CommandBuffer, 0, VkCullModeFlags.Back);
                 EndForwardRendering(frameInfo);
             }
-
         }
 
-        private void DepthPrePass(RendererFrameInfo frameInfo)
+        private void DepthPrePass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             var commandBuffer = frameInfo.CommandBuffer;
             if (_depthOnlyQueue.CommandCount > 0)
@@ -338,7 +341,7 @@ namespace VECS
                 DrawBlob.SetTargetCamera(_depthOnlyQueue, frameInfo.TargetCamera);
                 DrawBlob.Cull(_depthOnlyQueue, frameInfo.CommandBuffer, depthBufferCullInfo);
 
-                BeginDepthOnlyRendering(commandBuffer, VkAttachmentLoadOp.Clear);
+                BeginDepthOnlyRendering(commandBuffer,frameInfo.CameraInfo, VkAttachmentLoadOp.Clear);
                 DrawBlob.Execute(_depthOnlyQueue, frameInfo.CommandBuffer, DEPTH_ONLY_PUSH_CONSTANT_INDEX, VkCullModeFlags.Back);
 
                 GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
@@ -350,8 +353,8 @@ namespace VECS
                 GraphicsDevice.EndLabelCmd(frameInfo.CommandBuffer);
             }
         }
-
-        private void DeferredObjectsPass(RendererFrameInfo frameInfo)
+        
+        private void DeferredObjectsPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             if (_deferredQueue.CommandCount > 0)
             {
@@ -375,7 +378,7 @@ namespace VECS
             }
         }
 
-        private void DeferredCompositePass(RendererFrameInfo frameInfo)
+        private void DeferredCompositePass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             _deferredComposite.PushConstantsHandler.SetPushConstantUInt(ShaderProperties.CameraIndex_PushConstantId, 0, (uint)frameInfo.TargetCamera);
             _deferredComposite.PushConstantsHandler.SetPushConstantVector4(ShaderProperties.OutputImageSize_PushConstantId, 0, new(frameInfo.OutputRect.extent.width, frameInfo.OutputRect.extent.height, 1.0f / frameInfo.OutputRect.extent.width, 1.0f / frameInfo.OutputRect.extent.height));
@@ -396,13 +399,13 @@ namespace VECS
 
             G_PositionAttachment.BeginRenderingMultiAttachment(commandBuffer, 1, colourAttachments, DepthAttachment.GetAttachmentInfo(VkAttachmentLoadOp.Load));
 
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(frameInfo);
         }
 
-        public void BeginDepthOnlyRendering(VkCommandBuffer commandBuffer, VkAttachmentLoadOp loadOp)
+        public void BeginDepthOnlyRendering(VkCommandBuffer commandBuffer, CameraOutput cameraOutput, VkAttachmentLoadOp loadOp)
         {
             DepthAttachment.BeginRenderingOnlyAttachment(commandBuffer, loadOp);
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(commandBuffer, cameraOutput);
         }
 
         public void PostRender()
@@ -412,10 +415,10 @@ namespace VECS
 
         public void StartForwardRendering(RendererFrameInfo frameInfo, VkAttachmentLoadOp colourLoad)
         {
-            StartForwardRendering(frameInfo.CommandBuffer, colourLoad);
+            StartForwardRendering(frameInfo.CommandBuffer,frameInfo.CameraInfo, colourLoad);
         }
 
-        public void StartForwardRendering(VkCommandBuffer commandBuffer, VkAttachmentLoadOp colourLoad, bool noDepth = false)
+        public void StartForwardRendering(VkCommandBuffer commandBuffer, CameraOutput cameraOutput, VkAttachmentLoadOp colourLoad, bool noDepth = false)
         {
             if (noDepth)
             {
@@ -427,7 +430,7 @@ namespace VECS
             }
             
 
-            Presenter.SetToCurrentCameraViewportScissor(commandBuffer);
+            Presenter.SetCameraViewportScissor(commandBuffer, cameraOutput);
         }
 
         public void EndForwardRendering(RendererFrameInfo frameInfo)
@@ -442,7 +445,7 @@ namespace VECS
 
         public void BlitFromMainColour(VkCommandBuffer commandBuffer, VkRect2D srcRect, VkImage dst, VkRect2D dstRect, VkImageAspectFlags dstAspectMask)
         {
-            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, MainColourAttachment.GetBlitCmd(srcRect, dstRect, dstAspectMask), MainColourAttachment.VkImage, MainColourAttachment.CurrentLayout, dst, VkImageLayout.TransferDstOptimal);
+            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, MainColourAttachment.GetBlitCmd(srcRect, dstRect, dstAspectMask), MainColourAttachment.VkImage, VkImageLayout.TransferSrcOptimal, dst, VkImageLayout.TransferDstOptimal);
         }
 
         public void BlitFromMainColour(VkCommandBuffer commandBuffer, VkRect2D srcRect, VkImage dst, VkRect2D dstRect, uint dstLayer, VkImageAspectFlags dstAspectMask)
@@ -452,7 +455,7 @@ namespace VECS
 
         public void BlitFromPostProcessingColour(VkCommandBuffer commandBuffer, VkImage dst, int dstWidth, int dstHeight, VkImageAspectFlags dstAspectMask)
         {
-            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, PostProcessingAttachment.GetBlitCmd(dstWidth, dstHeight, dstAspectMask), PostProcessingAttachment.VkImage, PostProcessingAttachment.CurrentLayout, dst, VkImageLayout.TransferDstOptimal);
+            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, PostProcessingAttachment.GetBlitCmd(dstWidth, dstHeight, dstAspectMask), PostProcessingAttachment.VkImage, VkImageLayout.TransferSrcOptimal, dst, VkImageLayout.TransferDstOptimal);
         }
     }
 }

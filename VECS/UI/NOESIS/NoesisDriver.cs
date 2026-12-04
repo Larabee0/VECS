@@ -1,10 +1,13 @@
-﻿using Noesis;
+﻿using BepuUtilities.Collections;
+using Noesis;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using VECS.LowLevel;
+using VECS.Threading;
 using Vortice.Vulkan;
 using Vector4 = System.Numerics.Vector4;
 
@@ -80,6 +83,8 @@ namespace VECS.UI
 
             _indexBuffer = new SwapChainBuffer(sizeof(ushort), 100, VkBufferUsageFlags.IndexBuffer, true);
             _vertexBuffer = new SwapChainBuffer(sizeof(byte), 100, VkBufferUsageFlags.VertexBuffer, true);
+            _indexBuffer.SetDebugName("NOESIS_Index_Buffer");
+            _vertexBuffer.SetDebugName("NOESIS_Vertex_Buffer");
 
             GraphicsDevice.InstanceAPI.vkGetPhysicalDeviceFeatures(GraphicsDevice.PhysicalDevice, out var features);
             mFillModeNonSolid = features.fillModeNonSolid;
@@ -134,7 +139,7 @@ namespace VECS.UI
             _views.ForEach(view => view.BlitToMain(frameInfo));
         }
 
-        private void RenderUI(RendererFrameInfo frameInfo)
+        private void RenderUI(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
             CurrentFrameInfo = frameInfo;
             _views.ForEach(view =>
@@ -588,7 +593,8 @@ namespace VECS.UI
 
             if (_indexBuffer.HostBufferSize32 < offset + bytes)
             {
-                _indexBuffer.Realloc((offset + bytes)*2);
+                _indexBuffer.Realloc((offset + bytes) * 2);
+                _indexBuffer.SetDebugName("NOESIS_Index_Buffer");
             }
             _drawStackIndices.Add(offset + bytes);
             GPUBufferExtensions.WriteFromHostDelayed(_indexBuffer, Presenter.FrameIndex);
@@ -614,6 +620,7 @@ namespace VECS.UI
             if (_vertexBuffer.HostBufferSize32 < offset + bytes)
             {
                 _vertexBuffer.Realloc((offset + bytes)*2);
+                _vertexBuffer.SetDebugName("NOESIS_Vertex_Buffer");
             }
             _drawStackVertices.Add(offset + bytes);
             GPUBufferExtensions.WriteFromHostDelayed(_vertexBuffer, frameIndex);
