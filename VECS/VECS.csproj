@@ -27,6 +27,7 @@
     <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <PackageReference Include="BepuPhysics" Version="2.4.0" />
     <PackageReference Include="Hexa.NET.ImGui" Version="2.2.9" />
+    <PackageReference Include="Hexa.NET.Shaderc" Version="1.0.0" />
     <PackageReference Include="Magick.NET-Q16-HDRI-AnyCPU" Version="15.1.1" />
     <PackageReference Include="Noesis.App" Version="3.2.13" />
     <PackageReference Include="Noesis.App.Theme" Version="3.2.13" />
