@@ -51,7 +51,8 @@ namespace VECS.LowLevel
         /// <exception cref="Exception">Exceptions are thrown when validation layers are requesed but not avalible or when the vulkan instance fails to be created.</exception>
         internal static unsafe void CreateInstance()
         {
-
+            var version = Vulkan.vkEnumerateInstanceVersion();
+            Console.WriteLine("Instance VkHeader Version {0}",version.ToString());
 #if DEBUG
             if (!CheckValidationLayerSupport())
             {
@@ -93,6 +94,7 @@ namespace VECS.LowLevel
             instanceCreateInfo.enabledLayerCount = 0;
             instanceCreateInfo.pNext = null;
 #endif
+            
             Vulkan.vkCreateInstance(&instanceCreateInfo, null, out _instance).CheckResult("Failed to create vulkan instance!");
 #if DEBUG
             BreakOnValidationError = validationLayerBreak;
@@ -110,7 +112,7 @@ namespace VECS.LowLevel
         internal static VkApplicationInfo GenerateAppInfo()
         {
             VkUtf8ReadOnlyString pApplicationName = Encoding.UTF8.GetBytes(_window.WindowName);
-            VkUtf8ReadOnlyString pEngineName = "SDLVCS"u8;
+            VkUtf8ReadOnlyString pEngineName = "VECS"u8;
 
             VkApplicationInfo appInfo = new()
             {
@@ -264,7 +266,7 @@ namespace VECS.LowLevel
             }
 
             GetDeviceProperties(_physicalDevice);
-
+            Console.WriteLine("Driver VK Version {0}", PropertiesVK10.apiVersion.ToString());
 
             var swapChainSupport = QuerySwapChainSupport(_physicalDevice, Application.MainWindow.Surface);
             if (swapChainSupport.capabilities.maxImageCount > 0)
