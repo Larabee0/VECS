@@ -32,7 +32,6 @@
     <PackageReference Include="Noesis.App" Version="3.2.13" />
     <PackageReference Include="Noesis.App.Theme" Version="3.2.13" />
     <PackageReference Include="Noesis.GUI" Version="3.2.13" />
-    <PackageReference Include="Vortice.ShaderCompiler" Version="1.10.0" />
     <PackageReference Include="Vortice.SPIRV" Version="1.0.7" />
     <PackageReference Include="Vortice.SPIRV.Reflect" Version="1.2.0" />
     <PackageReference Include="Vortice.Vulkan" Version="3.4.0" />
