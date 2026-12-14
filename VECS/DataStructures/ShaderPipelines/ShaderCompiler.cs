@@ -18,6 +18,7 @@ namespace VECS
         private static readonly ConcurrentQueue<string> _recompileQueue = [];
 
         public static string ShaderFilePath => Path.Combine(Asset.AssetsPath, "Shaders");
+        private static readonly string UP_DIR_PATTERN = ".." + Path.DirectorySeparatorChar;
         private static readonly byte[] ENTRY_POINT_BYTES = Encoding.UTF8.GetBytes("main");
         public static readonly string[] _compileTags = [".frag", ".vert", ".comp",".geom", ".mesh", ".task"];
         public static readonly string[] _shadeSrcTags = [.._compileTags, ".glsl"];
@@ -261,9 +262,9 @@ namespace VECS
                     {
                         var nullTerminatedStr = new VkUtf8String(reqSrc);
                         var relaPath = nullTerminatedStr.ToString();
-                        relaPath = relaPath.Replace("/", "\\");
+                        relaPath = relaPath.Replace('/', Path.DirectorySeparatorChar);
                         var workingPath = new DirectoryInfo(parentDir);
-                        while (relaPath.StartsWith("..\\"))
+                        while (relaPath.StartsWith(UP_DIR_PATTERN))
                         {
                             workingPath = workingPath.Parent;
                             relaPath = relaPath[3..];

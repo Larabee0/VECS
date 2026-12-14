@@ -3,14 +3,14 @@ using System.Threading;
 
 namespace VECS
 {
-    internal class DepthOnlyQueue : QueueBase
+    internal class DepthOnlyQueue : DrawQueueBase
     {
         public DepthOnlyQueue(string name) : base(name)
         {
 
         }
 
-        internal override void IncrementQueueCount(in MaterialProviderFrozen entityData)
+        internal override void IncrementQueueCount(in MeshMaterialReference entityData)
         {
             if (entityData.HasDepthOnly)
             {
@@ -18,7 +18,7 @@ namespace VECS
             }
         }
 
-        internal override void AddToQueue(in MaterialProviderFrozen entityData)
+        internal override void AddToQueue(in MeshMaterialReference entityData)
         {
             if (entityData.HasDepthOnly)
             {

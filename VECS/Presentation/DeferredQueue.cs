@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace VECS
 {
-    internal class DeferredQueue : QueueBase
+    internal class DeferredQueue : DrawQueueBase
     {
         private readonly HashSet<ulong> DeferredMats = [];
 
@@ -26,7 +26,7 @@ namespace VECS
         }
 
 
-        internal override void IncrementQueueCount(in MaterialProviderFrozen entityData)
+        internal override void IncrementQueueCount(in MeshMaterialReference entityData)
         {
             if (DeferredMats.Contains(entityData.ColourHash))
             {
@@ -34,7 +34,7 @@ namespace VECS
             }
         }
 
-        internal override void AddToQueue(in MaterialProviderFrozen entityData)
+        internal override void AddToQueue(in MeshMaterialReference entityData)
         {
             if (DeferredMats.Contains(entityData.ColourHash))
             {

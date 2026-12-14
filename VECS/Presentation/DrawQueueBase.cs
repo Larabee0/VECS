@@ -7,7 +7,7 @@ using Vortice.Vulkan;
 
 namespace VECS
 {
-    internal abstract class QueueBase : Asset
+    internal abstract class DrawQueueBase : Asset
     {
         protected readonly struct MaterialIsland
         {
@@ -40,7 +40,7 @@ namespace VECS
         public int CommandCount => _queueCount;
         public int CommandOffset => _commandBufferOffset;
 
-        protected MaterialProviderFrozen[] _queue = [];
+        protected MeshMaterialReference[] _queue = [];
         protected MaterialDrawCommand[] _indirectDrawCalls = [];
         protected MeshDrawCommand[] _meshDrawCalls = [];
 
@@ -57,7 +57,7 @@ namespace VECS
         public bool HasMeshShaders { get; private set;  }
         public bool HasVertexShaders { get; private set; }
 
-        public QueueBase(string name)
+        public DrawQueueBase(string name)
         {
             AssetName = name;
         }
@@ -68,7 +68,7 @@ namespace VECS
             _queueCount = 0;
         }
 
-        internal abstract void IncrementQueueCount(in MaterialProviderFrozen entityData);
+        internal abstract void IncrementQueueCount(in MeshMaterialReference entityData);
         
         internal int ResizeQueue(int offset)
         {
@@ -77,7 +77,7 @@ namespace VECS
             return _queueCount;
         }
 
-        internal abstract void AddToQueue(in MaterialProviderFrozen entityData);
+        internal abstract void AddToQueue(in MeshMaterialReference entityData);
 
         internal abstract void SortQueuePhaseOne();
 
@@ -169,7 +169,7 @@ namespace VECS
             int meshHash;
             int pipelineHash;
             MaterialIsland key;
-            MaterialProviderFrozen frozenData;
+            MeshMaterialReference frozenData;
             for (int i = 0; i < _queue.Length; i++)
             {
                 frozenData = _queue[i];
@@ -236,7 +236,7 @@ namespace VECS
             int entityIndex;
             int pipelineHash;
             MaterialIsland key;
-            MaterialProviderFrozen frozenData;
+            MeshMaterialReference frozenData;
             
             for (int i = 0; i < _queue.Length; i++)
             {

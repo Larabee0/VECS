@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace VECS
 {
-    internal class TransparentQueue : QueueBase
+    internal class TransparentQueue : DrawQueueBase
     {
         private readonly HashSet<ulong> TransparentMats = [];
 
@@ -25,7 +25,7 @@ namespace VECS
             TransparentMats.Remove(oldMaterial.CombinedHash);
         }
 
-        internal override void IncrementQueueCount(in MaterialProviderFrozen entityData)
+        internal override void IncrementQueueCount(in MeshMaterialReference entityData)
         {
             if (TransparentMats.Contains( entityData.ColourHash))
             {
@@ -33,7 +33,7 @@ namespace VECS
             }
         }
 
-        internal override void AddToQueue(in MaterialProviderFrozen entityData)
+        internal override void AddToQueue(in MeshMaterialReference entityData)
         {
             if (TransparentMats.Contains(entityData.ColourHash))
             {

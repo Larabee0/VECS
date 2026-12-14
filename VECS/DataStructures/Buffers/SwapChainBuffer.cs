@@ -275,7 +275,7 @@ namespace VECS
                 Debug.Assert(sizeof(T) == InstanceSize32, $"Type T: {value.GetType().Name} does has instance size of {sizeof(T)}, but swapchain buffer expects instance size of {InstanceSize32}");
             }
 #endif
-            var offsetPtr = (byte*)_hostPtr +( hostBufferIndex * InstanceSize32);
+            var offsetPtr = (byte*)_hostPtr +(hostBufferIndex * InstanceSize32);
             Buffer.MemoryCopy(&value, offsetPtr, (uint)sizeof(T), (uint)sizeof(T));
         }
 
@@ -333,6 +333,37 @@ namespace VECS
             {
                 _buffers[i].SetDebugName($"SWP_{name}_{i}");
             }
+        }
+
+        public unsafe SwapChainBuffer<T> ConvertToGeneric<T>() where T : unmanaged
+        {
+            if((ulong)sizeof(T) == _instanceSize)
+            {
+                var swp = new SwapChainBuffer<T>
+                {
+                    _disposed = _disposed,
+                    _vkBufferSize = _vkBufferSize,
+                    _CPUAccessible = _CPUAccessible,
+                    _hostAlignment = _hostAlignment,
+                    _buffers = _buffers,
+                    _hasHostBuffer = _hasHostBuffer,
+                    _hostPtr = _hostPtr,
+                    _diryBuffers = _diryBuffers,
+                    _instanceCount = _instanceCount,
+                    _instanceSize = _instanceSize,
+                    _usageFlags = _usageFlags,
+                    _usedInstanceCount = _usedInstanceCount,
+                };
+
+                _disposed = true;
+                _buffers = null;
+                _hostPtr = null;
+                _diryBuffers = null;
+
+
+                return swp;
+            }
+            return null;
         }
     }
 

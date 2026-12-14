@@ -1,9 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Threading;
 using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.LowLevel;
@@ -103,89 +101,6 @@ namespace VECS
         }
     }
 
-    public interface IRenderBuffer
-    {
-        public int ComponentId { get; }
-        public Type ElementType { get; }
-        public uint ElementSize { get; }
-        public int BufferShaderPropertyId { get; }
-
-        public unsafe void CopyIn(void* ptr, IComponent component);
-        public unsafe void DefaultIn(void* ptr);
-    }
-
-    public class RenderBuffer : IDisposable
-    {
-        public readonly Type SourceType;
-        public readonly Type ElementType;
-        public readonly int BufferShaderPropertyId;
-        public readonly IRenderBuffer BufferSource;
-        public readonly uint ElementSize = 0;
-        public readonly uint Alignment = 0;
-
-        private readonly SwapChainBuffer _buffer;
-
-        private uint AllocationSize => _buffer.HostBufferSize32;
-        public int SourceTypeComponentId => BufferSource.ComponentId;
-
-        public uint ElementCount => _buffer.UInstanceCount32;
-
-        public RenderBuffer(Type sourceElement)
-        {
-            SourceType = sourceElement;
-
-            BufferSource = (IRenderBuffer)Activator.CreateInstance(SourceType);
-            
-            //SourceTypeComponentId = BufferSource.ComponentId;
-            ElementSize = BufferSource.ElementSize;
-            ElementType = BufferSource.ElementType;
-            BufferShaderPropertyId = BufferSource.BufferShaderPropertyId;
-            ShaderProperties.IgnoreUnFoundShaderProperties.Add(BufferShaderPropertyId);
-
-            _buffer = new(ElementSize, 1, VkBufferUsageFlags.StorageBuffer, true);
-
-            _buffer.SetDebugName($"RB_{BufferSource.ElementType.Name}_{BufferShaderPropertyId.GetPropertyIdString()}");
-            EngineBuffers.AddOrUpdateEngineBuffer(BufferShaderPropertyId, _buffer);
-        }
-
-        public void Resize(int newLength)
-        {
-            _buffer.Realloc((uint)newLength);
-            _buffer.SetDebugName($"RB_{BufferSource.ElementType.Name}_{BufferShaderPropertyId.GetPropertyIdString()}");
-        }
-
-        public unsafe void Write(in int index, in IComponent component)
-        {
-            var ptr = (byte*)_buffer.HostPtr + (index * ElementSize);
-            BufferSource.CopyIn(ptr, component);
-        }
-        public unsafe void Default(in int index)
-        {
-            var ptr = (byte*)_buffer.HostPtr + (index * ElementSize);
-            BufferSource.DefaultIn(ptr);
-        }
-
-        public unsafe void CopyTo(in void* dst, in int offset, in int count)
-        {
-            Debug.Assert((count * ElementSize + offset * ElementSize) <= AllocationSize);
-            var ptr = (byte*)_buffer.HostPtr + (offset * ElementSize);
-            Buffer.MemoryCopy(ptr, dst, count * ElementSize, count * ElementSize);
-        }
-
-        public void Dispose()
-        {
-            GC.SuppressFinalize(this);
-            _buffer.Dispose();
-            GC.ReRegisterForFinalize(this);
-        }
-
-        public void WriteFromHost()
-        {
-            _buffer.SetBuffersDirty(true);
-            _buffer.WriteFromHostToActiveBuffer();
-        }
-    }
-
     public static partial class DrawBlob
     {
         private static RenderBuffer[] _renderBuffers;
@@ -193,7 +108,7 @@ namespace VECS
         public static RenderBuffer[] RenderBuffers => _renderBuffers;
 
         private static Entity[] _entities = [];
-        private static MaterialProviderFrozen[] _materialInfo = [];
+        private static MeshMaterialReference[] _materialInfo = [];
         private static VECSDrawIndexIndirectCommand[] _indirectCmdSrc = [];
         private static MeshTaskCommand[] _indirectCmdMeshTaskSrc = [];
 
@@ -202,33 +117,16 @@ namespace VECS
         internal static SwapChainBuffer<MeshTaskCommand> _meshTaskCommands;
         internal static SwapChainBuffer _meshTaskCullLocalData;
 
-        private static QueueBase[] _queues = [];
+        private static DrawQueueBase[] _queues = [];
 
-        private readonly static Dictionary<int, QueueBase> _queueLookup = [];
+        private readonly static Dictionary<int, DrawQueueBase> _queueLookup = [];
 
         private static int _entityCount;
         public static void Reset()
         {
-            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
-
-
-            HashSet<Type> allTypes = [];
-
-            foreach (var assembly in assemblies)
-            {
-                allTypes.UnionWith(assembly.ExportedTypes);
-            }
-
-            List<Type> renderBufferTypes = [];
-            Type baseRenderBuffer = typeof(IRenderBuffer);
-            allTypes.Remove(baseRenderBuffer);
-            foreach (var type in allTypes)
-            {
-                if (baseRenderBuffer.IsAssignableFrom(type))
-                {
-                    renderBufferTypes.Add(type);
-                }
-            }
+            Type baseRenderBuffer = typeof(RenderBuffer);
+            List<Type> renderBufferTypes = baseRenderBuffer.AllSubclassesNonAbstract();
+            
 
             if (_renderBuffers != null)
             {
@@ -243,7 +141,7 @@ namespace VECS
 
             for (int i = 0; i < renderBufferTypes.Count; i++)
             {
-                _renderBuffers[i] = new(renderBufferTypes[i]);
+                _renderBuffers[i] = (RenderBuffer)Activator.CreateInstance(renderBufferTypes[i]);
             }
 
             if (GraphicsDevice.MeshShading && _meshTaskCommands == null)
@@ -283,7 +181,7 @@ namespace VECS
             }
         }
 
-        internal static void AddQueue(QueueBase queue)
+        internal static void AddQueue(DrawQueueBase queue)
         {
             if (_queueLookup.ContainsKey(queue.Hash)) return;
 
@@ -294,13 +192,13 @@ namespace VECS
             _queues[^1] = queue;
         }
 
-        internal static void RemoveQueue(QueueBase queue)
+        internal static void RemoveQueue(DrawQueueBase queue)
         {
             if (!_queueLookup.ContainsKey(queue.Hash)) return;
 
             _queueLookup.Remove(queue.Hash);
 
-            _queues = new QueueBase[_queueLookup.Count];
+            _queues = new DrawQueueBase[_queueLookup.Count];
 
             int i = 0;
             foreach (var item in _queueLookup.Values)
@@ -424,7 +322,7 @@ namespace VECS
             var hostBuffer = _indirectCmdBuffer.HostBuffer;
             for (int j = 0; j < _queues.Length; j++)
             {
-                batchCount+=SortAndBuild(hostBuffer, hostBufferMeshTask, j);
+                batchCount += SortAndBuild(hostBuffer, hostBufferMeshTask, j);
                 
             }
 #else
@@ -537,7 +435,7 @@ namespace VECS
 
                 for (int j = 0; j < _renderBuffers.Length; j++)
                 {
-                    WriteToRenderBuffer(entityManager, i, entityMat, j);
+                    _renderBuffers[j].FillBuffer(entityMat, entityManager, i);
                 }
             });
             for (int j = 0; j < _renderBuffers.Length; j++)
@@ -546,27 +444,14 @@ namespace VECS
             }
         }
 
-        private static void WriteToRenderBuffer(EntityManager entityManager, int i, Entity entityMat, int j)
-        {
-            var buffer = _renderBuffers[j];
-            if (entityManager.HasComponent(entityMat, buffer.SourceTypeComponentId, out int signiture))
-            {
-                buffer.Write(i, entityManager.GetComponent<IComponent>(signiture));
-            }
-            else
-            {
-                buffer.Default(i);
-            }
-        }
-
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute(QueueBase queue, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
+        internal static void Execute(DrawQueueBase queue, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
         {
             queue.ExecuteDraws(_indirectCmdBuffer,commandBuffer, pushConstantIndex, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute<T>(QueueBase queue, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
+        internal static void Execute<T>(DrawQueueBase queue, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
         {
             queue.ExecuteDraws(_indirectCmdBuffer, commandBuffer, pushConstantBuffer, cullMode, drawMode);
         }
@@ -586,7 +471,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool Cull(QueueBase queue, VkCommandBuffer commandBuffer, CullData cullData, DrawType drawMode = DrawType.All)
+        internal static bool Cull(DrawQueueBase queue, VkCommandBuffer commandBuffer, CullData cullData, DrawType drawMode = DrawType.All)
         {
             drawMode = drawMode.NormalizeForMeshShading();
             if (drawMode == DrawType.None) return false;
@@ -638,7 +523,7 @@ namespace VECS
             SetTargetCamera(queue, cameraIndex);
         }
 
-        internal static void SetTargetCamera(QueueBase queue, int cameraIndex)
+        internal static void SetTargetCamera(DrawQueueBase queue, int cameraIndex)
         {
             queue.SetTargetCamera(cameraIndex);
         }

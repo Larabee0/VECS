@@ -1,27 +1,21 @@
-﻿using System;
-using System.Numerics;
+﻿using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace VECS.ECS.Transforms
 {
-    public readonly struct LocalToWorldRenderBuffer : IRenderBuffer
+    public class LocalToWorldRB : RenderBuffer<LocalToWorld, ModelMatrices>
     {
-        public readonly static Type BufferElementType = typeof(ModelMatrices);
-        public readonly static int MatricesBufferShaderPropertyId = "matricesBuffer".GetShaderPropertyId();
-        public unsafe readonly static uint BufferElementSize = (uint)sizeof(ModelMatrices);
-        public readonly Type ElementType => BufferElementType;
-        public readonly uint ElementSize => BufferElementSize;
-        public readonly int BufferShaderPropertyId => MatricesBufferShaderPropertyId;
-        public readonly int ComponentId => LocalToWorld.ComponentId;
-
-        public readonly unsafe void CopyIn(void* ptr, IComponent component)
+        public LocalToWorldRB() : base(ShaderProperties.MatricesBufferId, // shader property
+            new() { Value = Matrix4x4.Identity },                         // default component
+            new(Matrix4x4.Identity))                                      // default buffer element
         {
-            var cast = (LocalToWorld)component;
-            ((ModelMatrices*)ptr)[0] = new ModelMatrices(cast.Value);
+
         }
 
-        public readonly unsafe void DefaultIn(void* ptr)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override ModelMatrices GetData(LocalToWorld component)
         {
-            ((ModelMatrices*)ptr)[0] = new ModelMatrices(Matrix4x4.Identity);
+            return new(component.Value);
         }
     }
 

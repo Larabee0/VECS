@@ -5,14 +5,14 @@ using VECS.LowLevel;
 
 namespace VECS
 {
-    public readonly struct SortByDepthOnly : IComparer<MaterialProvider>, IComparer<MaterialProviderFrozen>
+    public readonly struct SortByDepthOnly : IComparer<MaterialProvider>, IComparer<MeshMaterialReference>
     {
         public readonly int Compare(MaterialProvider x, MaterialProvider y)
         {
             return x.DepthOnlyHash.CompareTo(y.DepthOnlyHash);
         }
 
-        public readonly int Compare(MaterialProviderFrozen x, MaterialProviderFrozen y)
+        public readonly int Compare(MeshMaterialReference x, MeshMaterialReference y)
         {
             var val = x.DepthOnlyHash.CompareTo(y.DepthOnlyHash);
             if(val != 0) return val;
@@ -20,14 +20,14 @@ namespace VECS
         }
     }
 
-    public readonly struct SortByColour : IComparer<MaterialProvider>, IComparer<MaterialProviderFrozen>
+    public readonly struct SortByColour : IComparer<MaterialProvider>, IComparer<MeshMaterialReference>
     {
         public readonly int Compare(MaterialProvider x, MaterialProvider y)
         {
             return x.ColourHash.CompareTo(y.ColourHash);
         }
 
-        public readonly int Compare(MaterialProviderFrozen x, MaterialProviderFrozen y)
+        public readonly int Compare(MeshMaterialReference x, MeshMaterialReference y)
         {
             var val = x.ColourHash.CompareTo(y.ColourHash);
             if (val != 0) return val;
@@ -35,7 +35,7 @@ namespace VECS
         }
     }
 
-    public readonly struct MaterialProviderFrozen
+    public readonly struct MeshMaterialReference
     {
         public readonly ulong DepthOnlyHash;
 
@@ -49,7 +49,7 @@ namespace VECS
 
         public readonly bool IsValid => EntityIndex != 0 && (DepthOnlyHash != 0 || ColourHash != 0);
 
-        public MaterialProviderFrozen(MaterialProvider provider, int entityIndex, ulong meshHash)
+        public MeshMaterialReference(MaterialProvider provider, int entityIndex, ulong meshHash)
         {
             Debug.Assert(provider.IsValid);
             if (GraphicsDevice.PreferMeshShaders)
@@ -102,7 +102,7 @@ namespace VECS
         public ulong ColourHash => Colour.CombinedHash;
         public ulong MeshColourHash => Colour_Mesh.CombinedHash;
 
-        public MaterialProviderFrozen GetFrozen(int entityIndex, ulong meshData)
+        public MeshMaterialReference GetFrozen(int entityIndex, ulong meshData)
         {
             return new(this,entityIndex, meshData);
         }

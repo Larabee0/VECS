@@ -1,30 +1,24 @@
 ﻿using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace VECS.ECS.Presentation
 {
-    public readonly struct MainColourRenderBuffer : IRenderBuffer
+    public class MainColourRB : RenderBuffer<MainColour, Vector4>
     {
-        public readonly static Type BufferElementType = typeof(Vector4);
         public readonly static int ColourShaderPropertyId = "colourBuffer".GetShaderPropertyId();
-        public unsafe readonly static uint BufferElementSize = (uint)sizeof(Vector4);
-        public readonly Type ElementType => BufferElementType;
 
-        public readonly uint ElementSize => BufferElementSize;
-
-        public readonly int BufferShaderPropertyId => ColourShaderPropertyId;
-
-        public readonly int ComponentId => MainColour.ComponentId;
-
-        public readonly unsafe void CopyIn(void* ptr, IComponent component)
+        public MainColourRB() : base(ColourShaderPropertyId,
+            new() { Value = Vector4.One },
+            Vector4.One)
         {
-            var cast = (MainColour)component;
-            ((Vector4*)ptr)[0] = cast.Value;
+
         }
 
-        public readonly unsafe void DefaultIn(void* ptr)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override Vector4 GetData(MainColour component)
         {
-            ((Vector4*)ptr)[0] = Vector4.One;
+            return component.Value;
         }
     }
 

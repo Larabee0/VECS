@@ -68,7 +68,7 @@ namespace VECS.ECS
             List<Type> components = [];
             Type icomp = typeof(IComponent);
             allTypes.Remove(icomp);
-            allTypes.Remove(typeof(IRenderBuffer));
+            allTypes.Remove(typeof(RenderBuffer));
             foreach (var type in allTypes)
             {
                 if (icomp.IsAssignableFrom(type))

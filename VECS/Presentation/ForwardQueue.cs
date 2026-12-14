@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace VECS
 {
-    internal class ForwardQueue : QueueBase
+    internal class ForwardQueue : DrawQueueBase
     {
         private readonly HashSet<ulong> ForwardMats = [];
 
@@ -12,7 +12,6 @@ namespace VECS
         {
             AssetDataBase<Material>.AddOnAddedListener(OnMaterialAdded);
             AssetDataBase<Material>.AddOnRemovedListener(OnMaterialRemoved);
-
             AssetDataBase<Material>.AllAssetsListForReading.ForEach(OnMaterialAdded);
         }
 
@@ -27,7 +26,7 @@ namespace VECS
             ForwardMats.Remove(oldMaterial.CombinedHash);
         }
 
-        internal override void IncrementQueueCount(in MaterialProviderFrozen entityData)
+        internal override void IncrementQueueCount(in MeshMaterialReference entityData)
         {
             if (ForwardMats.Contains(entityData.ColourHash))
             {
@@ -35,7 +34,7 @@ namespace VECS
             }
         }
 
-        internal override void AddToQueue(in MaterialProviderFrozen entityData)
+        internal override void AddToQueue(in MeshMaterialReference entityData)
         {
             if (ForwardMats.Contains(entityData.ColourHash))
             {

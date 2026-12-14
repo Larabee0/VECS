@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Numerics;
-
+using System.Runtime.CompilerServices;
 namespace VECS.ECS.Presentation
 {
     public struct RenderBounds : IComponent
@@ -24,27 +24,23 @@ namespace VECS.ECS.Presentation
         }
     }
 
-    public readonly struct WorldRenderBoundsRenderBuffer : IRenderBuffer
+    public class WorldRenderBoundsRB : RenderBuffer<WorldRenderBounds, ShaderAABB>
     {
-        public readonly static Type BufferElementType = typeof(ShaderAABB);
-        public readonly static int BoundsBufferShaderPropertyId = "boundsBuffer".GetShaderPropertyId();
-        public unsafe readonly static uint BufferElementSize = (uint)sizeof(ShaderAABB);
-        public readonly Type ElementType => BufferElementType;
-        public readonly uint ElementSize => BufferElementSize;
-        public readonly int BufferShaderPropertyId => BoundsBufferShaderPropertyId;
+        public readonly static int WorldRenderBoundsShaderPropertyId = "boundsBuffer".GetShaderPropertyId();
 
-        public readonly int ComponentId => WorldRenderBounds.ComponentId;
-
-        public readonly unsafe void CopyIn(void* ptr, IComponent component)
+        public WorldRenderBoundsRB() : base(WorldRenderBoundsShaderPropertyId,
+            new(AABB.FromCenterSize(Vector3.Zero, Vector3.One), CullOverrides.None),
+            new(AABB.FromCenterSize(Vector3.Zero, Vector3.One), CullOverrides.None))
         {
-            var cast = (WorldRenderBounds)component;
-            ((ShaderAABB*)ptr)[0] = cast.Value;
+
         }
 
-        public unsafe void DefaultIn(void* ptr)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override ShaderAABB GetData(WorldRenderBounds component)
         {
-            ((ShaderAABB*)ptr)[0] = (ShaderAABB)AABB.FromCenterSize(Vector3.Zero,Vector3.One);
+            return component.Value;
         }
+
     }
 
     public struct WorldRenderBounds : IComponent
