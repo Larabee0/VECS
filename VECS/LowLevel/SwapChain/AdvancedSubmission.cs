@@ -292,17 +292,28 @@ namespace VECS
         private static AutoResetEvent _submitTrigger;
 
         private static bool _anyFrameAcquired;
-
-        private readonly static ConcurrentQueue<CommandBufferSubmitInfo> _commandBuffersToSubmit = new();
-        private readonly static List<CommandBufferSubmitInfo> _signalAfterWaitToSubmits = [];
+        private readonly static ConcurrentQueue<AutoResetEvent> _freeSubmitReleases = new();
+        private readonly static ConcurrentQueue<(CommandBufferSubmitInfo, AutoResetEvent)> _commandBuffersToSubmit = new();
+        private readonly static List<(CommandBufferSubmitInfo, AutoResetEvent)> _signalAfterWaitToSubmits = [];
         private static ulong _signalTrigger;
 
         public static VkSemaphore MainTimelineSemaphore => _timelineSemaphore.Semaphore;
 
-        public static void EnqueueCommandBuffer(CommandBufferSubmitInfo submitInfo)
+        private static AutoResetEvent GetNextSubmitNotify()
         {
-            _commandBuffersToSubmit.Enqueue(submitInfo);
+            if(!_freeSubmitReleases.TryDequeue(out var submitNotify))
+            {
+                submitNotify = new AutoResetEvent(false);
+            }
+            return submitNotify;
+        }
+
+        public static AutoResetEvent EnqueueCommandBuffer(CommandBufferSubmitInfo submitInfo)
+        {
+            var notify = GetNextSubmitNotify();
+            _commandBuffersToSubmit.Enqueue((submitInfo,notify));
             _submitTrigger.Set();
+            return notify;
         }
 
         public static void StartSubmission()
@@ -408,11 +419,11 @@ namespace VECS
             }
         }
 
-        private static void CheckAndSubmit(CommandBufferSubmitInfo submission)
+        private static void CheckAndSubmit((CommandBufferSubmitInfo,AutoResetEvent) submission)
         {
             ulong currentSignal = Math.Max(_signalTrigger, _timelineSemaphore.GetCounterValue());
-            ulong wait = submission.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
-            ulong signal = submission.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
+            ulong wait = submission.Item1.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
+            ulong signal = submission.Item1.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
 
             if (currentSignal >= wait || wait == ulong.MaxValue)
             {
@@ -511,22 +522,22 @@ namespace VECS
             EnqueueCommandBuffer(submitInfo);
         }
 
-        private static void SignalAfterWaitToSubmits(CommandBufferSubmitInfo submission)
+        private static void SignalAfterWaitToSubmits((CommandBufferSubmitInfo, AutoResetEvent) submission)
         {
             SubmitQueue(submission);
-            uint present = submission.Present;
+            uint present = submission.Item1.Present;
             if (_signalAfterWaitToSubmits.Count > 0)
             {
                 _signalAfterWaitToSubmits.Sort((a, b) =>
                 {
-                    var aWait = a.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
-                    var bWait = b.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
+                    var aWait = a.Item1.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
+                    var bWait = b.Item1.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
                     aWait = aWait == ulong.MaxValue ? 0 : aWait;
                     bWait = bWait == ulong.MaxValue ? 0 : bWait;
                     var compare = bWait.CompareTo(aWait);
                     if (compare != 0) return compare;
-                    var aSignal = a.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
-                    var bSignal = b.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
+                    var aSignal = a.Item1.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
+                    var bSignal = b.Item1.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
                     return bSignal.CompareTo(aSignal);
 
                 });
@@ -535,12 +546,12 @@ namespace VECS
                 {
                     var cur = _signalAfterWaitToSubmits[i];
                     ulong currentSignal = _signalTrigger;
-                    ulong wait = cur.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
-                    ulong signal = cur.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
+                    ulong wait = cur.Item1.GetTimelineWaitValue(_timelineSemaphore.Semaphore);
+                    ulong signal = cur.Item1.GetTimelineSignalValue(_timelineSemaphore.Semaphore);
                     if (wait > currentSignal) break;
                     //Console.WriteLine("Submit after wait");
                     _signalTrigger = signal != ulong.MaxValue ? Math.Max(_signalTrigger, signal) : _signalTrigger;
-                    present = Math.Min(cur.Present, present);
+                    present = Math.Min(cur.Item1.Present, present);
                     SubmitQueue(cur);
                     _signalAfterWaitToSubmits.RemoveAt(i);
                 }
@@ -556,15 +567,15 @@ namespace VECS
             }
         }
 
-        private static void SubmitQueue(CommandBufferSubmitInfo submission)
+        private static void SubmitQueue((CommandBufferSubmitInfo, AutoResetEvent) submission)
         {
-            uint waits = submission.WaitSemaphores;
-            uint signals = submission.SignalSemaphores;
-            VkCommandBufferSubmitInfo bufferSubmitInfo = new() { commandBuffer = submission.CommandBuffer };
+            uint waits = submission.Item1.WaitSemaphores;
+            uint signals = submission.Item1.SignalSemaphores;
+            VkCommandBufferSubmitInfo bufferSubmitInfo = new() { commandBuffer = submission.Item1.CommandBuffer };
 
             Span<VkSemaphoreSubmitInfo> semaphoreSubmitInfos = stackalloc VkSemaphoreSubmitInfo[(int)(waits + signals)];
-            submission.AddWaits(semaphoreSubmitInfos);
-            submission.AddSignals(semaphoreSubmitInfos.Slice((int)waits, (int)signals));
+            submission.Item1.AddWaits(semaphoreSubmitInfos);
+            submission.Item1.AddSignals(semaphoreSubmitInfos.Slice((int)waits, (int)signals));
 
             VkSubmitInfo2 submitInfo = new()
             {
@@ -572,7 +583,7 @@ namespace VECS
                 waitSemaphoreInfoCount = waits,
                 signalSemaphoreInfoCount = signals,
             };
-            Debug.Assert(submission.Fence == VkFence.Null || (submission.WaitSemaphores == 0 && submission.SignalSemaphores == 0));
+            Debug.Assert(submission.Item1.Fence == VkFence.Null || (submission.Item1.WaitSemaphores == 0 && submission.Item1.SignalSemaphores == 0));
             //Console.WriteLine("Wait {0} | Signal {1}", submission.WaitSemaphore0.value, submission.SignalSemaphore0.value);
             unsafe
             {
@@ -581,7 +592,9 @@ namespace VECS
                     submitInfo.pCommandBufferInfos = &bufferSubmitInfo;
                     submitInfo.pWaitSemaphoreInfos = pSemaSubInfo;
                     submitInfo.pSignalSemaphoreInfos = pSemaSubInfo + waits;
-                    GraphicsDevice.DeviceAPI.vkQueueSubmit2KHR(GraphicsDevice.MainQueue, 1, &submitInfo, submission.Fence).CheckResult("Failed to submit graphics queue!");
+                    GraphicsDevice.DeviceAPI.vkQueueSubmit2KHR(GraphicsDevice.MainQueue, 1, &submitInfo, submission.Item1.Fence).CheckResult("Failed to submit graphics queue!");
+                    submission.Item2.Set();
+                    _freeSubmitReleases.Enqueue(submission.Item2);
                 }
             }
         }

@@ -60,6 +60,7 @@ void main(){
 	if(gl_LocalInvocationID.x == 0) {
 		totalMeshletCount = 0;
 		localMeshletCount = 0;
+		
 		uint taskStartOffset;
 		uint endRange;
 		for(uint i = constants.taskOffset; i < constants.taskOffset+constants.taskCount; i++){
@@ -89,21 +90,21 @@ void main(){
 		
     	//debugPrintfEXT("%u = WG task info global payload.taskIndex: %u | shared localMeshletCount: %u", gl_WorkGroupID.x, payload.taskIndex, localMeshletCount);
 		//debugPrintfEXT("%u %u = WG task info global pyload.taskIndex: %u | shared localMeshletCount: %u", gl_WorkGroupID.x, gl_WorkGroupID.y, payload.taskIndex, localMeshletCount);
-		
+		//localMeshletCount = 0;
 	}
 
 	barrier();
-
+	
 	if(gl_LocalInvocationID.x < localMeshletCount) {
 		taskIndex = payload.taskIndex;
 		command = taskCommands.values[taskIndex];
 		uint meshletOffset = gl_WorkGroupID.x - command.taskStartOffset;
 		uint meshletIndex = gl_LocalInvocationID.x + (meshletOffset*TASK_LOCAL_SIZE_X);
-		//debugPrintfEXT("%u %u task %u meshRange offset %u index %u count %u", gl_WorkGroupID.x, gl_LocalInvocationID.x, taskIndex, meshletOffset, meshletIndex, localMeshletCount);
+		
 		meshletIndex += command.meshletOffset;
     	Meshlet meshlet = meshletsBuffer.meshlets[meshletIndex];
-		MeshTaskCullData cullInfo = meshTaskCullData.values[0];
-		bvec4 cullModeInfo = cullingMode(command.layerFlags, cullInfo.includeMask, cullInfo.excludeMask, cullInfo.cullMode);
+		bvec4 cullModeInfo = cullingMode(command.layerFlags, meshTaskCullData.values[0].includeMask, meshTaskCullData.values[0].excludeMask, meshTaskCullData.values[0].cullMode);
+		
 		uint projectionSelect = uint(meshTaskCullData.values[0].projectionBufferSelect);
 
 		uint16_t projectionMask = Layer_Project_None;
@@ -116,7 +117,7 @@ void main(){
 			uint baseProjectionIndex = projectionSelect != 4 ? payload.layerOffset : projectionOffset + payload.layerOffset;
 			for(uint i = 0; i < projectionCount; i++){
 				mat4 viewProj = projectionSelect != 4 
-					? cullInfo.viewProj[baseProjectionIndex + i]
+					? meshTaskCullData.values[0].viewProj[baseProjectionIndex + i]
 					: tetraShadowMats.value[baseProjectionIndex + i];
 				bool visible = IsVisible(
 					bounds,
@@ -146,7 +147,7 @@ void main(){
 			
 		}
 	}
-
+	
 	barrier();
 	if(gl_LocalInvocationID.x == 0)
 	{
@@ -156,5 +157,6 @@ void main(){
 
     	//debugPrintfEXT("%u %u %u emit meshlets %u", gl_WorkGroupID.x, gl_WorkGroupID.y, gl_GlobalInvocationID.x, meshShadersToInvoke);
 		EmitMeshTasksEXT(meshShadersToInvoke, payload.projectionCount, 1);
+		
 	}
 }

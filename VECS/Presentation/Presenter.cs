@@ -47,7 +47,7 @@ namespace VECS
         public static Presenter Instance { get; private set; }
         
         private int _frameToWaitOn = 0;
-        private bool _isFrameStarted = false;
+        private static bool _isFrameStarted = false;
         protected IRenderer _renderer;
         private IMGUI _imgui;
         private static ulong _frameCount;
@@ -74,11 +74,12 @@ namespace VECS
         public Entity FrameInfoEntity;
 
         public IRenderer Renderer =>_renderer;
-        public static int FrameIndex => Instance._isFrameStarted ? SwapChain.FrameIndex : 0;
-        public static int NextFrameIndex => Instance._isFrameStarted ? SwapChain.NextFrame : 0;
+        public static bool IsRendering => _isFrameStarted;
+        public static int FrameIndex => _isFrameStarted ? SwapChain.FrameIndex : 0;
+        public static int NextFrameIndex => _isFrameStarted ? SwapChain.NextFrame : 0;
 
-        public static ulong SemaphoreValue => Instance._isFrameStarted ? SwapChain.SemaphoreValue : 0;
-        public static ulong NextSemaphoreValue => Instance._isFrameStarted ? SwapChain.NextSemaphoreValue : 0;
+        public static ulong SemaphoreValue => _isFrameStarted ? SwapChain.SemaphoreValue : 0;
+        public static ulong NextSemaphoreValue => _isFrameStarted ? SwapChain.NextSemaphoreValue : 0;
 
         public static bool NewSwapChain { get; private set; }
 
@@ -484,7 +485,6 @@ namespace VECS
             }
 
             AuxiliaryCommandBufferManager.Update();
-
             float deltaTime = Time.DeltaTime;
             NewSwapChain = _framesSinceSwapChainRecreation < SwapChain.MAX_CONCURRENT_FRAMES_UINT;
             LightingInfo lightingInfo = GetDefaultWorldLighting(FrameIndex);

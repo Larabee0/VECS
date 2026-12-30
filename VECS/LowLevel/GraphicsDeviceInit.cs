@@ -30,7 +30,7 @@ namespace VECS.LowLevel
             Vulkan.VK_EXT_COLOR_WRITE_ENABLE_EXTENSION_NAME
         ];
 
-        private const bool ForceMeshShadingOff = true;
+        private const bool ForceMeshShadingOff = false;
         private readonly static VkUtf8String[] _meshShaderExtensions = [
             Vulkan.VK_EXT_MESH_SHADER_EXTENSION_NAME,
         ];
@@ -691,8 +691,14 @@ namespace VECS.LowLevel
             void* pUserData)
         {
             var message = new VkUtf8String(pCallbackData->pMessage);
-
-            Console.WriteLine("[{0}] [Frame {2}] Vulkan: Validation Layer: {1}", messageSeverity, Encoding.UTF8.GetString(message.Span),Presenter.FrameCount);
+            if (!Presenter.IsRendering)
+            {
+                Console.WriteLine("[{0}] [Out FRC Frame {2}] Vulkan: Validation Layer: {1}", messageSeverity, Encoding.UTF8.GetString(message.Span), Presenter.FrameCount);
+            }
+            else
+            {
+                Console.WriteLine("[{0}] [In FRC Frame {2}] Vulkan: Validation Layer: {1}", messageSeverity, Encoding.UTF8.GetString(message.Span), Presenter.FrameCount);
+            }
             StackTrace trace = new(true);
             var traceString = trace.ToString();
 

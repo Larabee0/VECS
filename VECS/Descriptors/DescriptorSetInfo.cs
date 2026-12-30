@@ -136,7 +136,7 @@ namespace VECS
         {
             for (int i = 0; i < _descriptorBuffers.Length; i++)
             {
-                _descriptorBuffers[i].SetDebugName($"{name}_{i}");
+                _descriptorBuffers[i]?.SetDebugName($"{name}_{i}");
             }
         }
 

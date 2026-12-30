@@ -144,6 +144,22 @@ namespace VECS.ECS.Presentation
                 entityManager.SetComponent(entity, perCam);
             }
 
+            if (InputManager.Instance.GetKeyUp(SDL_Keycode.F6))
+            {
+                var per = entityManager.GetComponent<CameraPerspective>(entity);
+                per.CullMode = CullModeFlags.Fustrum | CullModeFlags.Distance;
+                Console.WriteLine("Fustrum + distance culling {0}", entity.Id);
+                entityManager.SetComponent(entity, per);
+            }
+
+            if (InputManager.Instance.GetKeyUp(SDL_Keycode.F5))
+            {
+                var per = entityManager.GetComponent<CameraPerspective>(entity);
+                per.CullMode = CullModeFlags.None;
+                Console.WriteLine("No culling {0}", entity.Id);
+                entityManager.SetComponent(entity, per);
+            }
+
             Matrix4x4 ltwMatrix = Matrix4x4.Identity;
             if (entityManager.GetComponent<LocalToWorld>(entity, out var ltw))
             {

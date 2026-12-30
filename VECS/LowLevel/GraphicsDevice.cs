@@ -264,8 +264,9 @@ namespace VECS.LowLevel
                 CommandBuffer = commandBufferInfo.CommandBuffer,
                 Fence = GetFence()
             };
-            AdvancedSubmission.EnqueueCommandBuffer(commandBufferSubmitInfo);
-            DeviceAPI.vkWaitForFences(commandBufferSubmitInfo.Fence, true, SwapChain.SEMAPHORE_TIME_OUT);
+            AdvancedSubmission.EnqueueCommandBuffer(commandBufferSubmitInfo).WaitOne();
+            var result = DeviceAPI.vkWaitForFences(commandBufferSubmitInfo.Fence, true, ulong.MaxValue);
+            result.CheckResult();
             FreeFence(commandBufferSubmitInfo.Fence);
             FreeSingleTime(commandBufferInfo);
         }
