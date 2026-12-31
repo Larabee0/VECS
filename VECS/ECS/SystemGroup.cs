@@ -5,141 +5,16 @@ using System.Text;
 
 namespace VECS.ECS
 {
-    /*
-    internal struct SystemTypeIndex : IComparable<SystemTypeIndex>, IEquatable<SystemTypeIndex>
-    {
-        public int Value;
-        public static SystemTypeIndex Null
-        {
-            [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get { return default; }
-        }
-        public static implicit operator int(SystemTypeIndex ti) => ti.Value;
-        public static implicit operator SystemTypeIndex(int value) => new() { Value = value };
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator ==(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return lhs.Value == rhs.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator !=(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return !(lhs == rhs);
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator <(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return lhs.Value < rhs.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator >(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return lhs.Value > rhs.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator <=(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return lhs.Value <= rhs.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool operator >=(SystemTypeIndex lhs, SystemTypeIndex rhs)
-        {
-            return lhs.Value >= rhs.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public readonly int CompareTo(SystemTypeIndex other)
-        {
-            return Value - other.Value;
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override readonly bool Equals(object compare)
-        {
-            return (compare is SystemTypeIndex compareTypeIndex && Equals(compareTypeIndex));
-        }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public override readonly int GetHashCode()
-        {
-            return Value;
-        }
-        public readonly bool Equals(SystemTypeIndex typeIndex)
-        {
-            return typeIndex.Value == Value;
-        }
-        public override readonly string ToString()
-        {
-            return Value.ToString();
-        }
-    }
-    */
     [Flags]
     public enum WorldSystemFilterFlags : uint
     {
-        /// <summary>
-        /// When specifying the Default flag on a [WorldSystemFilter] the flag will be removed and expand to
-        /// what was specified as ChildDefaultFilterFlags by the group the system is in. This means the Default
-        /// flag will never be set when querying a system for its flags.
-        /// If the system does not have a [UpdateInGroup] the system will be in the SimulationSystemGroup and
-        /// get the ChildDefaultFilterFlags from that group.
-        /// When creating a world - or calling GetSystems directly - default expands to LocalSimulation | Presentation
-        /// to create a standard single player world.
-        /// </summary>
         Default = 1 << 0,
-        /// <summary>
-        /// Systems explicitly disabled via the [DisableAutoCreation] attribute are by default placed in this world.
-        /// </summary>
-        Disabled = 1 << 1,
-        /// <summary>
-        /// A specialized World created for optimizing scene rendering.
-        /// </summary>
-        EntitySceneOptimizations = 1 << 2,
-        /// <summary>
-        /// A specialized World created for processing a scene after load.
-        /// </summary>
-        ProcessAfterLoad = 1 << 3,
-        /// <summary>
-        /// The main World created when running in the Editor.
-        /// Example: Editor LiveConversion system
-        /// </summary>
-        Editor = 1 << 6,
-        /// <summary>
-        /// Baking systems running after the BakingSystem system responsible from baking GameObjects to entities.
-        /// </summary>
-        BakingSystem = 1 << 7,
-        /// <summary>
-        /// Worlds using local simulation, without any multiplayer client / server support.
-        /// </summary>
+
         LocalSimulation = 1 << 8,
-        /// <summary>
-        /// Worlds using server simulation.
-        /// </summary>
+
         ServerSimulation = 1 << 9,
-        /// <summary>
-        /// Worlds using client simulation.
-        /// </summary>
+
         ClientSimulation = 1 << 10,
-        /// <summary>
-        /// Worlds using thin client simulation. A thin client is a client running the bare minimum set of systems to connect to and communicate with a server. It does not run the full simulation and cannot generally present the simulation state.
-        /// </summary>
-        ThinClientSimulation = 1 << 11,
-        /// <summary>
-        /// Worlds presenting a rendered world.
-        /// </summary>
-        Presentation = 1 << 12,
-        /// <summary>
-        /// Worlds supporting streaming
-        /// </summary>
-        Streaming = 1 << 13,
-        /// <summary>
-        /// Worlds baking
-        /// </summary>
-        EntityProxy = 1 << 14,
-        /// <summary>
-        /// Worlds baking in preview mode
-        /// </summary>
-        EntityProxyPreview = 1 << 15,
-        /// <summary>
-        /// Flag to include all system groups defined above as well as systems decorated with [DisableAutoCreation].
-        /// </summary>
         All = ~0u
     }
     internal static class TypeManager
@@ -167,19 +42,9 @@ namespace VECS.ECS
             CreateAfter,
 
             /// <summary>
-            /// <see cref="DisableAutoCreationAttribute"/>
-            /// </summary>
-            DisableAutoCreation,
-
-            /// <summary>
             /// <see cref="UpdateInGroupAttribute"/>
             /// </summary>
             UpdateInGroup,
-
-            /// <summary>
-            /// <see cref="RequireMatchingQueriesForUpdateAttribute"/>
-            /// </summary>
-            RequireMatchingQueriesForUpdate
         }
 
         public struct SystemAttribute
@@ -188,27 +53,16 @@ namespace VECS.ECS
             internal const int kOrderLastFlag = 1 << 1;
             internal SystemAttributeKind Kind;
 
-            /// <summary>
-            /// The SystemTypeIndex for the target system, if the attribute in question has a target system.
-            /// </summary>
             public int TargetSystemTypeIndex;
             internal int Flags;
 
-            /// <summary>
-            /// <see cref="UpdateInGroupAttribute.OrderFirst"/>
-            /// </summary>
             public readonly bool ShouldOrderFirst => Flags == kOrderFirstFlag;
 
-            /// <summary>
-            /// <see cref="UpdateInGroupAttribute.OrderLast"/>
-            /// </summary>
             public readonly bool ShouldOrderLast => Flags == kOrderLastFlag;
         }
 
         internal struct SystemTypeInfo
         {
-            // public const int kIsSystemGroupFlag = 1 << 30;
-            // public const int kSystemHasDefaultCtor = 1 << 27;
             public int TypeIndex;
             public int Size;
             public long Hash;
@@ -230,14 +84,14 @@ namespace VECS.ECS
         }
 
 
-        private static List<Type> s_SystemTypes = [];
-        private static List<string> s_SystemTypeNames = [];
-        private static List<SystemTypeInfo> s_SystemTypeInfos = [];
-        private static List<SystemAttribute> s_SystemAttributes = [];
-        private static HashSet<int> SystemGroupTypes = [];
-        private static Dictionary<Type, int> s_ManagedSystemTypeToIndex = [];
+        private static readonly List<Type> _systemTypes = [];
+        private static readonly List<string> _systemTypeNames = [];
+        private static readonly List<SystemTypeInfo> _systemTypeInfos = [];
+        private static readonly List<SystemAttribute> _systemAttributes = [];
+        private static readonly HashSet<int> _systemGroupTypes = [];
+        private static readonly Dictionary<Type, int> _systemTypeToIndex = [];
 
-        private static int s_SystemCount = 0;
+        private static int _systemCount = 0;
 
         internal static void InitializeAllSystemTypes()
         {
@@ -249,7 +103,7 @@ namespace VECS.ECS
                 var name = systemType.FullName;
                 var size = -1;
                 var hash  = systemType.GUID.GetHashCode();
-                var isSystemGroup = systemType.IsSubclassOf(typeof(UnitySystemGroup));
+                var isSystemGroup = systemType.IsSubclassOf(typeof(SystemGroup));
              
 
                 var filterFlags = MakeWorldFilterFlags(systemType, ref visitedSystemGroupsSet);
@@ -257,9 +111,7 @@ namespace VECS.ECS
                 AddSystemTypeToTables(systemType, name, size, hash, isSystemGroup, filterFlags);
             }
 
-            //s_SystemAttributes.AddRange(new List<SystemAttribute>());
-
-            for (int i = 1; i < s_SystemCount; i++)
+            for (int i = 1; i < _systemCount; i++)
             {
                 AddSystemAttributesToTable(GetSystemType(i));
             }
@@ -269,9 +121,9 @@ namespace VECS.ECS
         {
             int j = 0;
             var systemTypeIndex = GetSystemTypeIndex(systemType);
-            var temp = s_SystemTypeInfos[systemTypeIndex];
-            temp.SystemAttributeStartIndex = s_SystemAttributes.Count;
-            s_SystemTypeInfos[systemTypeIndex] = temp;
+            var temp = _systemTypeInfos[systemTypeIndex];
+            temp.SystemAttributeStartIndex = _systemAttributes.Count;
+            _systemTypeInfos[systemTypeIndex] = temp;
 
             foreach(var attributeType in new[] { typeof(UpdateBeforeAttribute), typeof(UpdateAfterAttribute), typeof(CreateAfterAttribute), typeof(CreateBeforeAttribute), typeof(UpdateInGroupAttribute) })
             {
@@ -285,11 +137,11 @@ namespace VECS.ECS
                 {
                     for (int i = 0; i < objArray.Length; i++)
                     {
-                        var myattr = objArray[i] as CreateAfterAttribute;
-                        s_SystemAttributes.Add(new SystemAttribute
+                        var createAfter = objArray[i] as CreateAfterAttribute;
+                        _systemAttributes.Add(new SystemAttribute
                         {
                             Kind = attrKind,
-                            TargetSystemTypeIndex = IsSystemType(myattr.SystemType) ? GetSystemTypeIndex(myattr.SystemType) : -1
+                            TargetSystemTypeIndex = IsSystemType(createAfter.SystemType) ? GetSystemTypeIndex(createAfter.SystemType) : -1
                         });
                     }
                 }
@@ -298,12 +150,12 @@ namespace VECS.ECS
                 {
                     for (int i = 0; i < objArray.Length; i++)
                     {
-                        var myattr = objArray[i] as CreateBeforeAttribute;
+                        var createBefore = objArray[i] as CreateBeforeAttribute;
 
-                        s_SystemAttributes.Add(new SystemAttribute
+                        _systemAttributes.Add(new SystemAttribute
                         {
                             Kind = attrKind,
-                            TargetSystemTypeIndex = IsSystemType(myattr.SystemType) ? GetSystemTypeIndex(myattr.SystemType) : -1
+                            TargetSystemTypeIndex = IsSystemType(createBefore.SystemType) ? GetSystemTypeIndex(createBefore.SystemType) : -1
                         });
                     }
                 }
@@ -312,12 +164,12 @@ namespace VECS.ECS
                 {
                     for (int i = 0; i < objArray.Length; i++)
                     {
-                        var myattr = objArray[i] as UpdateAfterAttribute;
+                        var updateAfter = objArray[i] as UpdateAfterAttribute;
 
-                        s_SystemAttributes.Add(new SystemAttribute
+                        _systemAttributes.Add(new SystemAttribute
                         {
                             Kind = attrKind,
-                            TargetSystemTypeIndex = IsSystemType(myattr.SystemType) ? GetSystemTypeIndex(myattr.SystemType) : -1
+                            TargetSystemTypeIndex = IsSystemType(updateAfter.SystemType) ? GetSystemTypeIndex(updateAfter.SystemType) : -1
                         });
                     }
                 }
@@ -326,12 +178,12 @@ namespace VECS.ECS
                 {
                     for (int i = 0; i < objArray.Length; i++)
                     {
-                        var myattr = objArray[i] as UpdateBeforeAttribute;
+                        var updateBefore = objArray[i] as UpdateBeforeAttribute;
 
-                        s_SystemAttributes.Add(new SystemAttribute
+                        _systemAttributes.Add(new SystemAttribute
                         {
                             Kind = attrKind,
-                            TargetSystemTypeIndex = IsSystemType(myattr.SystemType) ? GetSystemTypeIndex(myattr.SystemType) : -1
+                            TargetSystemTypeIndex = IsSystemType(updateBefore.SystemType) ? GetSystemTypeIndex(updateBefore.SystemType) : -1
                         });
                     }
                 }
@@ -340,17 +192,17 @@ namespace VECS.ECS
                 {
                     for (int i = 0; i < objArray.Length; i++)
                     {
-                        var myattr = objArray[i] as UpdateInGroupAttribute;
+                        var updateInGroup = objArray[i] as UpdateInGroupAttribute;
 
                         int flags = 0;
 
-                        if (myattr.OrderFirst) flags |= SystemAttribute.kOrderFirstFlag;
-                        if (myattr.OrderLast) flags |= SystemAttribute.kOrderLastFlag;
+                        if (updateInGroup.OrderFirst) flags |= SystemAttribute.kOrderFirstFlag;
+                        if (updateInGroup.OrderLast) flags |= SystemAttribute.kOrderLastFlag;
 
-                        var typeIndex = GetSystemTypeIndexNoThrow(myattr.GroupType);
-                        var isGroup = typeIndex != -1 && SystemGroupTypes.Contains( typeIndex);
+                        var typeIndex = GetSystemTypeIndexNoThrow(updateInGroup.GroupType);
+                        var isGroup = typeIndex != -1 && _systemGroupTypes.Contains( typeIndex);
 
-                        s_SystemAttributes.Add(new SystemAttribute
+                        _systemAttributes.Add(new SystemAttribute
                         {
                             Kind = attrKind,
                             TargetSystemTypeIndex = isGroup ? typeIndex : -1,
@@ -360,28 +212,27 @@ namespace VECS.ECS
                 }
             }
 
-            var temp1 = s_SystemTypeInfos[systemTypeIndex];
-            temp1.SystemAttributeCount = s_SystemAttributes.Count - s_SystemTypeInfos[systemTypeIndex].SystemAttributeStartIndex;
-            s_SystemTypeInfos[systemTypeIndex] = temp1;
+            var temp1 = _systemTypeInfos[systemTypeIndex];
+            temp1.SystemAttributeCount = _systemAttributes.Count - _systemTypeInfos[systemTypeIndex].SystemAttributeStartIndex;
+            _systemTypeInfos[systemTypeIndex] = temp1;
         }
 
         internal static void AddSystemTypeToTables(Type type, string typeName, int typeSize, long typeHash, bool isSystemGroup, WorldSystemFilterFlags filterFlags)
         {
-            if (type != null && s_ManagedSystemTypeToIndex.ContainsKey(type)) return;
+            if (type != null && _systemTypeToIndex.ContainsKey(type)) return;
 
-            int systemIndex = s_SystemCount++;
+            int systemIndex = _systemCount++;
 
             if (type != null)
             {
-                s_ManagedSystemTypeToIndex.Add(type, systemIndex);
-                // SharedSystemTypeIndex.Get(type) = systemIndex;
+                _systemTypeToIndex.Add(type, systemIndex);
             }
 
-            s_SystemTypes.Add(type);
+            _systemTypes.Add(type);
 
-            var typeinfo = new SystemTypeInfo(systemIndex, typeSize, typeHash, isSystemGroup, filterFlags, -1, -1);
-            s_SystemTypeInfos.Add(typeinfo);
-            s_SystemTypeNames.Add(typeName);
+            var typeInfo = new SystemTypeInfo(systemIndex, typeSize, typeHash, isSystemGroup, filterFlags, -1, -1);
+            _systemTypeInfos.Add(typeInfo);
+            _systemTypeNames.Add(typeName);
         }
 
         internal static IEnumerable<Type> GetTypesDerivedFrom(Type type)
@@ -430,12 +281,12 @@ namespace VECS.ECS
         {
             if (!Attribute.IsDefined(type, typeof(UpdateInGroupAttribute), true))
             {
-                // Fallback default
+                // Fall back default
                 return WorldSystemFilterFlags.LocalSimulation | WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation;
             }
-            var attrs = type.GetCustomAttributes<UpdateInGroupAttribute>(true);
+            var attributes = type.GetCustomAttributes<UpdateInGroupAttribute>(true);
             WorldSystemFilterFlags systemFlags = default;
-            foreach (var uig in attrs)
+            foreach (var uig in attributes)
             {
                 var groupType = ((UpdateInGroupAttribute)uig).GroupType;
                 if (!visitedSystemGroupsSet.Add(groupType))
@@ -462,7 +313,7 @@ namespace VECS.ECS
         {
             if (IsSystemTypeIndex(systemTypeIndex))
             {
-                var info = s_SystemTypeInfos[systemTypeIndex];
+                var info = _systemTypeInfos[systemTypeIndex];
                 var startingIndex = info.SystemAttributeStartIndex;
                 var numAttributes = Math.Max(0, info.SystemAttributeCount);
 
@@ -470,7 +321,7 @@ namespace VECS.ECS
 
                 for (int i = startingIndex; i < startingIndex + numAttributes; i++)
                 {
-                    var attr = s_SystemAttributes[i];
+                    var attr = _systemAttributes[i];
                     if(attr.Kind == kind)
                     {
                         ret.Add(attr);
@@ -499,7 +350,7 @@ namespace VECS.ECS
 
         private static bool IsSystemTypeIndex(int systemTypeIndex)
         {
-            return systemTypeIndex >= 0 && systemTypeIndex < s_SystemCount;
+            return systemTypeIndex >= 0 && systemTypeIndex < _systemCount;
         }
 
         internal static Attribute[] GetSystemAttributes(Type systemType, Type attributeType)
@@ -516,7 +367,7 @@ namespace VECS.ECS
 
         internal static bool IsSystemType(Type targetType)
         {
-            return s_SystemTypes.Contains(targetType);
+            return _systemTypes.Contains(targetType);
         }
 
         internal static string GetSystemName(int v)
@@ -533,14 +384,14 @@ namespace VECS.ECS
         {
             if (IsSystemTypeIndex(systemTypeIndex))
             {
-                return s_SystemTypes[systemTypeIndex];
+                return _systemTypes[systemTypeIndex];
             }
             return null;
         }
 
         internal static int GetSystemTypeIndex(Type targetType)
         {
-            if(!s_ManagedSystemTypeToIndex.TryGetValue(targetType, out var index))
+            if(!_systemTypeToIndex.TryGetValue(targetType, out var index))
             {
                 throw new KeyNotFoundException();
             }
@@ -551,21 +402,15 @@ namespace VECS.ECS
             if (type == null)
                 return 0;
 
-            if (s_ManagedSystemTypeToIndex.TryGetValue(type, out int res))
+            if (_systemTypeToIndex.TryGetValue(type, out int res))
                 return res;
             else
                 return -1;
         }
         internal static bool IsSystemAGroup(Type groupType)
         {
-            return s_ManagedSystemTypeToIndex.ContainsKey(groupType);
+            return _systemTypeToIndex.ContainsKey(groupType);
         }
-
-        internal static bool IsSystemManaged(Type targetType)
-        {
-            return true;
-        }
-
     }
 
 
@@ -586,7 +431,7 @@ namespace VECS.ECS
                 _elements = new TypeHeapElement[initialCapacity];
             }
 
-            public bool Empty => _size <= 0;
+            public readonly bool Empty => _size <= 0;
 
             public void Insert(TypeHeapElement e)
             {
@@ -611,7 +456,7 @@ namespace VECS.ECS
                 _elements[i] = e;
             }
 
-            public TypeHeapElement Peek()
+            public readonly TypeHeapElement Peek()
             {
                 if (Empty)
                 {
@@ -636,11 +481,8 @@ namespace VECS.ECS
                 return top;
             }
 
-            private void Heapify(int i)
+            private readonly void Heapify(int i)
             {
-                // The index taken by this function is expected to be already biased by BaseIndex.
-                // Thus, m_Heap[size] is a valid element (specifically, the final element in the heap)
-                //Debug.Assert(i >= BaseIndex && i < (_size+BaseIndex), $"heap index {i} is out of range with size={_size}");
                 var val = _elements[i];
                 while (i <= _size / 2)
                 {
@@ -697,18 +539,14 @@ namespace VECS.ECS
             public int nAfter;
         }
 
-        internal static unsafe void Sort(
-            SystemElement[] elementsptr,
-            Dictionary<int, int> lookupDictionary)
+        internal static void Sort(SystemElement[] elementsPtr, Dictionary<int, int> lookupDictionary)
         {
             var badTypeIndices = new List<int>(16);
 
             // Find & validate constraints between systems in the group
             var badTypeIndicesPtr =  badTypeIndices;
-            SortInternal(elementsptr, lookupDictionary, badTypeIndicesPtr);
+            SortInternal(elementsPtr, lookupDictionary, badTypeIndicesPtr);
 
-            //the below can't be bursted yet because of https://jira.unity3d.com/browse/BUR-2232 and friends, which are
-            //slated to be fixed in 1.8.4. 
             if (badTypeIndices.Count > 0)
             {
                 string msg = "The following systems form a circular dependency cycle (check their [*Before]/[*After] attributes):\n";
@@ -718,8 +556,8 @@ namespace VECS.ECS
                 for (int i = 0; i < badTypeIndices.Count; i++)
                 {
                     string line = "- ";
-                    line+=(TypeManager.GetSystemName(badTypeIndices[i]));
-                    msg+=(line);
+                    line += TypeManager.GetSystemName(badTypeIndices[i]);
+                    msg += line;
 
                     if (i < badTypeIndices.Count - 1)
                     {
@@ -731,9 +569,9 @@ namespace VECS.ECS
             }
         }
 
-        internal static unsafe void SortInternal(SystemElement[] elementsptr, Dictionary<int, int> lookupDictionary, List<int> badSystemTypeIndices)
+        internal static void SortInternal(SystemElement[] elementsPtr, Dictionary<int, int> lookupDictionary, List<int> badSystemTypeIndices)
         {
-            var elements = elementsptr;
+            var elements = elementsPtr;
             lookupDictionary.Clear();
 
             var sortedElements = new SystemElement[elements.Length];
@@ -790,18 +628,6 @@ namespace VECS.ECS
 
             if (nextOutIndex < elements.Length)
             {
-                /*
-                 * we failed to sort all the things, which happens if and only if there's a cycle in the before/after
-                 * graph. but, the unsorted things will also include any systems that were supposed to be after the
-                 * systems in a cycle. 
-                 *
-                 * We should actually throw the exception right here inside burst, but we are blocked by Burst bugs
-                 * https://jira.unity3d.com/browse/BUR-2245
-                 * https://jira.unity3d.com/browse/BUR-2231
-                 * https://jira.unity3d.com/browse/BUR-2216
-                 * so instead we write down the indices and throw outside burst.
-                 */
-
                 var tmp = new HashSet<int>(nextOutIndex);
                 for (int i = 0; i < nextOutIndex; i++)
                 {
@@ -816,12 +642,8 @@ namespace VECS.ECS
                         FindExactCycleInSystemGraph(elements[i].SystemTypeIndex, elements, lookupDictionary, badSystemTypeIndices);
                         if (badSystemTypeIndices.Count > 0)
                         {
-                            //we found a cycle, so we're done
                             return;
                         }
-                        //if we didn't write anything into the array, the type index in question must not been just
-                        //downstream of a cycle, rather than actually part of the cycle, so just try to find a cycle
-                        //starting from another system. 
                     }
                 }
 
@@ -830,7 +652,6 @@ namespace VECS.ECS
             }
             else
             {
-                //elements.CopyFrom(sortedElements);
                 sortedElements.CopyTo(elements, 0);
             }
         }
@@ -865,7 +686,7 @@ namespace VECS.ECS
 
             while (visitedSoFarTypeIndices.Count < elements.Length)
             {
-                var continueflag = false;
+                var continueFlag = false;
                 for (int i = 0; i < elements[currentIndexInList].updateBefore.Count; i++)
                 {
                     var newTypeIndex = elements[currentIndexInList].updateBefore[i];
@@ -873,7 +694,6 @@ namespace VECS.ECS
 
                     if (cycleStart != -1)
                     {
-                        //found a cycle! make sure not to miss the last node
                         pathSoFarInTypeIndices.Add(currentSystemTypeIndex);
 
                         for (int j = cycleStart; j < pathSoFarInTypeIndices.Count; j++)
@@ -881,7 +701,6 @@ namespace VECS.ECS
                             finalCycle.Add(pathSoFarInTypeIndices[j]);
                         }
 
-                        //finalcycle represents the exact cycle now
                         return;
                     }
 
@@ -890,20 +709,15 @@ namespace VECS.ECS
                         pathSoFarInTypeIndices.Add(currentSystemTypeIndex);
                         visitedSoFarTypeIndices.Add(currentSystemTypeIndex);
 
-                        //we've never been here before, so expand this node
                         currentSystemTypeIndex = newTypeIndex;
                         currentIndexInList = LookupSystemElement(currentSystemTypeIndex, lookup);
 
-                        continueflag = true;
+                        continueFlag = true;
                         break;
                     }
                 }
 
-                if (continueflag) continue;
-
-                //if we get here, we looked at all the constraints of the current element and we had seen them all before,
-                //and none of them formed a cycle with anything in the path so far. 
-                //so, we have to backtrack.
+                if (continueFlag) continue;
 
                 pathSoFarInTypeIndices.RemoveAt(pathSoFarInTypeIndices.Count - 1);
                 currentSystemTypeIndex = pathSoFarInTypeIndices[^1];
@@ -913,7 +727,6 @@ namespace VECS.ECS
 
         private static void PopulateSystemElementLookup(Dictionary<int, int> lookupDictionary, SystemElement[] elements)
         {
-            //fill in for fast lookups in LookupSystemElement
             lookupDictionary.EnsureCapacity(elements.Length);
             for (int i = 0; i < elements.Length; ++i)
             {
@@ -921,7 +734,7 @@ namespace VECS.ECS
             }
         }
 
-        internal static unsafe void WarnAboutAnySystemAttributeBadness(int systemTypeIndex, UnitySystemGroup group)
+        internal static unsafe void WarnAboutAnySystemAttributeBadness(int systemTypeIndex, SystemGroup group)
         {
             var systemType = TypeManager.GetSystemType(systemTypeIndex);
             var updateInGroups =
@@ -945,7 +758,7 @@ namespace VECS.ECS
                     if (!TypeManager.IsSystemAGroup(groupType))
                     {
                         Console.WriteLine(
-                            $"Ignoring invalid UpdateInGroup attribute on {systemType} targeting {groupType}, because {groupType} is not a UnitySystemGroup.");
+                            $"Ignoring invalid UpdateInGroup attribute on {systemType} targeting {groupType}, because {groupType} is not a SystemGroup.");
                         continue;
                     }
 
@@ -995,34 +808,32 @@ namespace VECS.ECS
 
                     if (group != null && attrType.Name.Contains("Update"))
                     {
-                        if (TypeManager.IsSystemManaged(targetType))
+                        bool foundTargetType = false;
+                        for (int i = 0; i < group._managedSystemsToUpdate.Count; i++)
                         {
-                            bool foundTargetType = false;
-                            for (int i = 0; i < group.m_managedSystemsToUpdate.Count; i++)
+                            if (group._managedSystemsToUpdate[i].GetType() == targetType)
                             {
-                                if (group.m_managedSystemsToUpdate[i].GetType() == targetType)
-                                {
-                                    foundTargetType = true;
-                                    break;
-                                }
-                            }
-                            if (!foundTargetType)
-                            {
-                                Console.WriteLine(
-                                    $"Ignoring invalid [{attrType}] attribute on {systemType} targeting {targetType}.\n" +
-                                    $"This attribute can only order systems that are members of the same {nameof(UnitySystemGroup)} instance.\n" +
-                                    $"Make sure that both systems are in the same system group with [UpdateInGroup(typeof({groupType}))],\n" +
-                                    $"or by manually adding both systems to the same group's update list.");
-                                continue;
+                                foundTargetType = true;
+                                break;
                             }
                         }
+                        if (!foundTargetType)
+                        {
+                            Console.WriteLine(
+                                $"Ignoring invalid [{attrType}] attribute on {systemType} targeting {targetType}.\n" +
+                                $"This attribute can only order systems that are members of the same {nameof(SystemGroup)} instance.\n" +
+                                $"Make sure that both systems are in the same system group with [UpdateInGroup(typeof({groupType}))],\n" +
+                                $"or by manually adding both systems to the same group's update list.");
+                            continue;
+                        }
+
 
                         var groupTypeIndex = TypeManager.GetSystemTypeIndex(groupType);
                         var thisBucket =
-                            UnitySystemGroup.ComputeSystemOrdering(systemTypeIndex, groupTypeIndex);
+                            SystemGroup.ComputeSystemOrdering(systemTypeIndex, groupTypeIndex);
 
                         var otherBucket =
-                            UnitySystemGroup.ComputeSystemOrdering(TypeManager.GetSystemTypeIndex(targetType),
+                            SystemGroup.ComputeSystemOrdering(TypeManager.GetSystemTypeIndex(targetType),
                                 groupTypeIndex);
                         if (thisBucket != otherBucket)
                         {
@@ -1040,8 +851,8 @@ namespace VECS.ECS
             int parentTypeIndex,
             SystemElement[] sysElemsPtr,
             Dictionary<int, int> lookupDictionary,
-            TypeManager.SystemAttributeKind afterkind,
-            TypeManager.SystemAttributeKind beforekind,
+            TypeManager.SystemAttributeKind afterKind,
+            TypeManager.SystemAttributeKind beforeKind,
             HashSet<int> badSystemTypeIndices)
         {
             var sysElems = sysElemsPtr;
@@ -1053,14 +864,13 @@ namespace VECS.ECS
             {
                 var systemTypeIndex = sysElems[i].SystemTypeIndex;
 
-                var before = TypeManager.GetSystemAttributes(systemTypeIndex, beforekind);
-                var after = TypeManager.GetSystemAttributes(systemTypeIndex, afterkind);
+                var before = TypeManager.GetSystemAttributes(systemTypeIndex, beforeKind);
+                var after = TypeManager.GetSystemAttributes(systemTypeIndex, afterKind);
 
                 for (int j = 0; j < before.Length; j++)
                 {
                     var attr = before[j];
-                    bool warn = false;
-                    if (CheckBeforeConstraints(parentTypeIndex, attr, systemTypeIndex, out warn))
+                    if (CheckBeforeConstraints(parentTypeIndex, attr, systemTypeIndex, out bool warn))
                     {
                         if (warn)
                             badSystemTypeIndices.Add(systemTypeIndex);
@@ -1115,8 +925,8 @@ namespace VECS.ECS
                 return true;
             }
 
-            int systemBucket = UnitySystemGroup.ComputeSystemOrdering(systemTypeIndex, parentTypeIndex);
-            int depBucket = UnitySystemGroup.ComputeSystemOrdering(dep.TargetSystemTypeIndex, parentTypeIndex);
+            int systemBucket = SystemGroup.ComputeSystemOrdering(systemTypeIndex, parentTypeIndex);
+            int depBucket = SystemGroup.ComputeSystemOrdering(dep.TargetSystemTypeIndex, parentTypeIndex);
             if (depBucket > systemBucket)
             {
                 // This constraint is redundant, but harmless; it is accounted for by the bucketing order, and can be quietly ignored.
@@ -1131,7 +941,7 @@ namespace VECS.ECS
             return false;
         }
 
-        private static unsafe bool CheckAfterConstraints(int parentTypeIndex, TypeManager.SystemAttribute dep, int systemTypeIndex, out bool warn)
+        private static bool CheckAfterConstraints(int parentTypeIndex, TypeManager.SystemAttribute dep, int systemTypeIndex, out bool warn)
         {
             warn = false;
             if (dep.TargetSystemTypeIndex == systemTypeIndex)
@@ -1140,8 +950,8 @@ namespace VECS.ECS
                 return true;
             }
 
-            int systemBucket = UnitySystemGroup.ComputeSystemOrdering(systemTypeIndex, parentTypeIndex);
-            int depBucket = UnitySystemGroup.ComputeSystemOrdering(dep.TargetSystemTypeIndex, parentTypeIndex);
+            int systemBucket = SystemGroup.ComputeSystemOrdering(systemTypeIndex, parentTypeIndex);
+            int depBucket = SystemGroup.ComputeSystemOrdering(dep.TargetSystemTypeIndex, parentTypeIndex);
             if (depBucket < systemBucket)
             {
                 // This constraint is redundant, but harmless; it is accounted for by the bucketing order, and can be quietly ignored.
@@ -1159,12 +969,12 @@ namespace VECS.ECS
 
 
 
-    internal struct UpdateIndex
+    internal readonly struct UpdateIndex
     {
-        private ushort Data;
+        private readonly ushort Data;
 
-        public bool IsManaged => (Data & 0x8000) != 0;
-        public int Index => Data & 0x7fff;
+        public readonly bool IsManaged => (Data & 0x8000) != 0;
+        public readonly int Index => Data & 0x7fff;
 
         public UpdateIndex(int index, bool managed)
         {
@@ -1172,31 +982,33 @@ namespace VECS.ECS
             Data |= (ushort)((managed ? 1 : 0) << 15);
         }
 
-        override public string ToString()
+        public readonly override string ToString()
         {
             return IsManaged ? "Managed: Index " + Index : "UnManaged: Index " + Index;
         }
     }
 
-    public class UnitySystemGroup : SystemBase
+    public class SystemGroup : SystemBase
     {
-        private bool m_systemSortDirty = false;
-        private bool m_EnableSystemSorting = true;
+        private bool _systemSortDirty = false;
+        private bool _EnableSystemSorting = true;
         public bool EnableSystemSorting
         {
-            get => m_EnableSystemSorting;
+            get => _EnableSystemSorting;
             protected set
             {
-                if (value && !m_EnableSystemSorting)
-                    m_systemSortDirty = true; // force a sort after re-enabling sorting
-                m_EnableSystemSorting = value;
+                if (value && !_EnableSystemSorting)
+                {
+                    _systemSortDirty = true;
+                }
+                _EnableSystemSorting = value;
             }
         }
         public bool Created { get; private set; } = false;
-        internal List<SystemBase> m_managedSystemsToUpdate = new();
-        internal List<SystemBase> m_managedSystemsToRemove = new();
+        internal List<SystemBase> _managedSystemsToUpdate = [];
+        internal List<SystemBase> _managedSystemsToRemove = [];
 
-        internal List<UpdateIndex> m_MasterUpdateList = new();
+        internal List<UpdateIndex> _masterUpdateList = [];
 
         public override void OnCreate(EntityManager entityManager)
         {
@@ -1207,10 +1019,10 @@ namespace VECS.ECS
         public override void OnDestroy(EntityManager entityManager)
         {
             base.OnDestroy(entityManager);
-            m_managedSystemsToUpdate.ForEach(s => s.OnDestroy(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnDestroy(entityManager));
             Created = false;
-            m_managedSystemsToUpdate.Clear();
-            m_managedSystemsToRemove.Clear();
+            _managedSystemsToUpdate.Clear();
+            _managedSystemsToRemove.Clear();
         }
 
         private void CheckCreated()
@@ -1230,18 +1042,15 @@ namespace VECS.ECS
                     throw new ArgumentException($"Can't add {system.GetType().FullName} to its own update list");
                 }
 
-                if(m_managedSystemsToUpdate.IndexOf(system) >= 0)
+                if(_managedSystemsToUpdate.IndexOf(system) >= 0)
                 {
-                    if (m_managedSystemsToUpdate.Contains(system))
-                    {
-                        m_managedSystemsToUpdate.Remove(system);
-                    }
+                    _managedSystemsToUpdate.Remove(system);
                     return;
                 }
 
-                m_MasterUpdateList.Add(new(m_managedSystemsToUpdate.Count, true));
-                m_managedSystemsToUpdate.Add(system);
-                m_systemSortDirty = true;
+                _masterUpdateList.Add(new(_managedSystemsToUpdate.Count, true));
+                _managedSystemsToUpdate.Add(system);
+                _systemSortDirty = true;
             }
         }
 
@@ -1249,34 +1058,34 @@ namespace VECS.ECS
         {
             CheckCreated();
 
-            if (m_managedSystemsToUpdate.Contains(system) && !m_managedSystemsToRemove.Contains(system))
+            if (_managedSystemsToUpdate.Contains(system) && !_managedSystemsToRemove.Contains(system))
             {
-                m_systemSortDirty = true;
-                m_managedSystemsToRemove.Add(system);
+                _systemSortDirty = true;
+                _managedSystemsToRemove.Add(system);
             }
         }
 
         private void RemovePending()
         {
-            if (m_managedSystemsToRemove.Count > 0)
+            if (_managedSystemsToRemove.Count > 0)
             {
-                foreach (var system in m_managedSystemsToRemove)
+                foreach (var system in _managedSystemsToRemove)
                 {
-                    m_managedSystemsToUpdate.Remove(system);
+                    _managedSystemsToUpdate.Remove(system);
                 }
 
-                m_managedSystemsToRemove.Clear();
+                _managedSystemsToRemove.Clear();
             }
         }
 
         private void RemoveSystemsFromUnsortedUpdateList()
         {
-            if (m_managedSystemsToRemove.Count <= 0) return;
+            if (_managedSystemsToRemove.Count <= 0) return;
 
             int largestID = 0;
 
 
-            foreach (var managedSystem in m_managedSystemsToUpdate)
+            foreach (var managedSystem in _managedSystemsToUpdate)
             {
                 largestID = Math.Max(largestID, managedSystem.SystemID);
             }
@@ -1284,15 +1093,14 @@ namespace VECS.ECS
             var newListIndices = new List<int>(largestID + 1);
             var systemIsRemoved = new List<byte>(largestID + 1);
 
-            // update removed system lookup table
-            foreach (var managedSystem in m_managedSystemsToRemove)
+            foreach (var managedSystem in _managedSystemsToRemove)
             {
                 systemIsRemoved[managedSystem.SystemID] = 1;
             }
-            var newManagedUpdateList = new List<SystemBase>(m_managedSystemsToUpdate.Count);
+            var newManagedUpdateList = new List<SystemBase>(_managedSystemsToUpdate.Count);
 
             // use removed lookup table to determine which systems will be in the new update
-            foreach (var managedSystem in m_managedSystemsToUpdate)
+            foreach (var managedSystem in _managedSystemsToUpdate)
             {
                 var systemID = managedSystem.SystemID;
                 if (systemIsRemoved[systemID] == 0)
@@ -1305,11 +1113,11 @@ namespace VECS.ECS
 
             var newMasterUpdateList = new List<UpdateIndex>(newManagedUpdateList.Count);
 
-            foreach (var updateIndex in m_MasterUpdateList)
+            foreach (var updateIndex in _masterUpdateList)
             {
                 if (updateIndex.IsManaged)
                 {
-                    var system = m_managedSystemsToUpdate[updateIndex.Index];
+                    var system = _managedSystemsToUpdate[updateIndex.Index];
                     var systemID = system.SystemID;
                     //use the two lookup tables to determine if and where the new master update list entries go
                     if (systemIsRemoved[systemID] == 0)
@@ -1319,28 +1127,28 @@ namespace VECS.ECS
                 }
             }
 
-            m_managedSystemsToUpdate = newManagedUpdateList;
-            m_managedSystemsToRemove.Clear();
-            m_MasterUpdateList = newMasterUpdateList;
+            _managedSystemsToUpdate = newManagedUpdateList;
+            _managedSystemsToRemove.Clear();
+            _masterUpdateList = newMasterUpdateList;
         }
 
-        private void RecurseUpdate()
+        private void RecursiveUpdate()
         {
             if (!EnableSystemSorting)
             {
                 RemoveSystemsFromUnsortedUpdateList();
             }
-            else if (m_systemSortDirty)
+            else if (_systemSortDirty)
             {
                 GenerateMasterUpdateList();
             }
-            m_systemSortDirty = false;
+            _systemSortDirty = false;
 
-            foreach (var system in m_managedSystemsToUpdate)
+            foreach (var system in _managedSystemsToUpdate)
             {
-                if (system is UnitySystemGroup childGroup)
+                if (system is SystemGroup childGroup)
                 {
-                    childGroup.RecurseUpdate();
+                    childGroup.RecursiveUpdate();
                 }
             }
         }
@@ -1351,14 +1159,14 @@ namespace VECS.ECS
 
             int groupTypeIndex = SystemTypeIndex;
 
-            var numElements = m_managedSystemsToUpdate.Count;
+            var numElements = _managedSystemsToUpdate.Count;
 
             var allElements = new SystemSorter.SystemElement[numElements];
 
             var systemsPerBucket = new int[3];
-            for (int i = 0; i < m_managedSystemsToUpdate.Count; i++)
+            for (int i = 0; i < _managedSystemsToUpdate.Count; i++)
             {
-                var system = m_managedSystemsToUpdate[i];
+                var system = _managedSystemsToUpdate[i];
                 var systemTypeIndex = system.SystemTypeIndex;
                 int orderingBucket = ComputeSystemOrdering(systemTypeIndex, groupTypeIndex);
                 allElements[i] = new SystemSorter.SystemElement
@@ -1408,7 +1216,7 @@ namespace VECS.ECS
                 elementBuckets[bucket][index] = allElements[i];
             }
 
-            // Perform the sort for each bucket.
+
             for (int i = 0; i < 3; ++i)
             {
                 if (elementBuckets[i].Length > 0)
@@ -1418,10 +1226,8 @@ namespace VECS.ECS
                 }
             }
 
-
-            // Because people can freely look at the list of managed systems, we need to put that part of list in order.
-            var oldSystems = m_managedSystemsToUpdate;
-            m_managedSystemsToUpdate = new List<SystemBase>(oldSystems.Count);
+            var oldSystems = _managedSystemsToUpdate;
+            _managedSystemsToUpdate = new List<SystemBase>(oldSystems.Count);
             for (int i = 0; i < 3; ++i)
             {
                 foreach (var e in elementBuckets[i])
@@ -1429,17 +1235,14 @@ namespace VECS.ECS
                     var index = e.Index;
                     if (index.IsManaged)
                     {
-                        m_managedSystemsToUpdate.Add(oldSystems[index.Index]);
+                        _managedSystemsToUpdate.Add(oldSystems[index.Index]);
                     }
                 }
             }
 
-            // Commit results to master update list
-            m_MasterUpdateList.Clear();
-            m_MasterUpdateList.Capacity = allElements.Length;
+            _masterUpdateList.Clear();
+            _masterUpdateList.Capacity = allElements.Length;
 
-            // Append buckets in order, but replace managed indices with incrementing indices
-            // into the newly sorted m_systemsToUpdate list
             int managedIndex = 0;
             for (int i = 0; i < 3; ++i)
             {
@@ -1447,11 +1250,11 @@ namespace VECS.ECS
                 {
                     if (e.Index.IsManaged)
                     {
-                        m_MasterUpdateList.Add(new UpdateIndex(managedIndex++, true));
+                        _masterUpdateList.Add(new UpdateIndex(managedIndex++, true));
                     }
                     else
                     {
-                        m_MasterUpdateList.Add(e.Index);
+                        _masterUpdateList.Add(e.Index);
                     }
                 }
             }
@@ -1462,10 +1265,10 @@ namespace VECS.ECS
             if (ourTypeIndex == -1 || sysType == -1)
                 return 1;
 
-            var attrs = TypeManager.GetSystemAttributes(sysType, TypeManager.SystemAttributeKind.UpdateInGroup);
-            for (int i = 0; i < attrs.Length; i++)
+            var attributes = TypeManager.GetSystemAttributes(sysType, TypeManager.SystemAttributeKind.UpdateInGroup);
+            for (int i = 0; i < attributes.Length; i++)
             {
-                var attr = attrs[i];
+                var attr = attributes[i];
 
                 if (attr.TargetSystemTypeIndex == ourTypeIndex)
                 {
@@ -1491,35 +1294,32 @@ namespace VECS.ECS
         {
             CheckCreated();
 
-            RecurseUpdate();
+            RecursiveUpdate();
         }
 
         public override void OnFixedUpdate(EntityManager entityManager)
         {
-            m_managedSystemsToUpdate.ForEach(s => s.OnFixedUpdate(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnFixedUpdate(entityManager));
         }
 
         public override void OnPostFixedUpdate(EntityManager entityManager)
         {
-            m_managedSystemsToUpdate.ForEach(s => s.OnPostFixedUpdate(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnPostFixedUpdate(entityManager));
         }
 
         public override void OnUpdate(EntityManager entityManager)
         {
-            m_managedSystemsToUpdate.ForEach(s => s.OnUpdate(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnUpdate(entityManager));
         }
 
         public override void OnPostUpdate(EntityManager entityManager)
         {
-            m_managedSystemsToUpdate.ForEach(s => s.OnPostUpdate(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnPostUpdate(entityManager));
         }
 
         public override void OnPrePresent(EntityManager entityManager)
         {
-            m_managedSystemsToUpdate.ForEach(s => s.OnPrePresent(entityManager));
+            _managedSystemsToUpdate.ForEach(s => s.OnPrePresent(entityManager));
         }
     }
-
-
-
 }

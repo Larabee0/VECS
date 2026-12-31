@@ -4,12 +4,11 @@ using Vortice.Vulkan;
 
 namespace VECS
 {
-    public static class FustrumCull
+    public static class FrustumCull
     {
         public static readonly int DrawBufferId = "drawBuffer".GetShaderPropertyId();
         private static readonly int DepthPyramidId = "depthPyramid".GetShaderPropertyId();
         public static readonly int CullDataId = "cullData".GetShaderPropertyId();
-
 
         private static ComputePipeline _computeShader;
 
@@ -20,7 +19,7 @@ namespace VECS
         public  static void Init()
         {
             if (_computeShader != null) return;
-            _computeShader = ComputePipeline.GetOrCreate("fustrum_cull.comp");
+            _computeShader = ComputePipeline.GetOrCreate("frustum_cull.comp");
 
             for (uint i = 0; i < 25; i++)
             {

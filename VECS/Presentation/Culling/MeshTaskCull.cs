@@ -29,8 +29,8 @@ namespace VECS
             
             var invokeVariant = _computeShader.GetOrCreateVariant(variantIndex);
 
-            invokeVariant.SetUniform(FustrumCull.CullDataId, cullData);
-            invokeVariant.SetStorageBuffer(FustrumCull.DrawBufferId, indirectBuffer, indirectCmdOffset, drawCount);
+            invokeVariant.SetUniform(FrustumCull.CullDataId, cullData);
+            invokeVariant.SetStorageBuffer(FrustumCull.DrawBufferId, indirectBuffer, indirectCmdOffset, drawCount);
             invokeVariant.SetStorageBuffer("meshTaskCommands".GetShaderPropertyId(), DrawBlob._meshTaskCommands);
             invokeVariant.SetStorageBuffer("meshTaskCullData".GetShaderPropertyId(), DrawBlob._meshTaskCullLocalData);
             invokeVariant.SetStorageBuffer(ShaderProperties.BoundsBufferId, bounds);

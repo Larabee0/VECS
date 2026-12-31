@@ -11,7 +11,7 @@ namespace VECS.ECS.Presentation
         private EntityQuery _renderBoundsQuery;
         private EntityQuery _cameraQuery;
         private bool _drawBounds = false;
-        private bool _drawCameraFustrums = false;
+        private bool _drawCameraFrustums = false;
 
         public override void OnCreate(EntityManager entityManager)
         {
@@ -34,18 +34,18 @@ namespace VECS.ECS.Presentation
 
             if (InputManager.Instance.GetKeyUp(SDL3.SDL_Keycode.F2))
             {
-                _drawCameraFustrums = !_drawCameraFustrums;
+                _drawCameraFrustums = !_drawCameraFrustums;
             }
 
             QueueBoundingBoxes(entityManager);
-            QueueCameraFustrums(entityManager);
+            QueueCameraFrustums(entityManager);
         }
 
         internal unsafe void QueueBoundingBoxes(EntityManager entityManager)
         {
             if (!_drawBounds || !_renderBoundsQuery.HasEntities) return;
             var entities = _renderBoundsQuery.GetEntities();
-            HashSet<DirectMesh> readMeshlets = new();
+            HashSet<DirectMesh> readMeshlets = [];
             for (int i = 0; i < entities.Count; i++)
             {
                 var entity = entities[i];
@@ -58,24 +58,24 @@ namespace VECS.ECS.Presentation
                         var directMesh = AssetDataBase<DirectMesh>.GetHashed(renderMesh.MeshHash);
                         readMeshlets.Add(directMesh);
                         //directMesh._meshletBuffer.ReadToHostBuffer();
-                        var submesh = directMesh.DirectSubMeshes[renderMesh.SubMesh];
+                        var subMesh = directMesh.DirectSubMeshes[renderMesh.SubMesh];
                         var meshletBounds = directMesh._meshletBoundsBuffer.HostBuffer;
                         var meshlets = directMesh._meshletBuffer.HostBuffer;
-                        var meshletData = submesh.MeshletData;
+                        var meshletData = subMesh.MeshletData;
                         var ltwM = ltw.Value;
                         for (int j = 0; j < meshletData.MeshletCount; j++)
                         {
                             //var meshletBound = meshletBounds[meshletData.MeshletOffset + j];
                             var meshletBound = AABB.Transform(ltwM, meshletBounds[meshletData.MeshletOffset + j]);
 
-                            DebugDrawer.DrawWireCube(meshletBound.Center, meshletBound.Size, Quaternion.Identity);
+                            DebugDrawer.DrawWireCube(meshletBound.Centre, meshletBound.Size, Quaternion.Identity);
                         }
 
                     }
                 }
                 else
                 {
-                    DebugDrawer.DrawWireCube(bounds.Center, bounds.Size, Quaternion.Identity);
+                    DebugDrawer.DrawWireCube(bounds.Centre, bounds.Size, Quaternion.Identity);
                 }
             }
 
@@ -85,9 +85,9 @@ namespace VECS.ECS.Presentation
             }
         }
 
-        internal void QueueCameraFustrums(EntityManager entityManager)
+        internal void QueueCameraFrustums(EntityManager entityManager)
         {
-            if (!_drawCameraFustrums || !_cameraQuery.HasEntities || !SwapChain.SwapChainInitialised) return;
+            if (!_drawCameraFrustums || !_cameraQuery.HasEntities || !SwapChain.SwapChainInitialised) return;
 
             var cameras = _cameraQuery.GetEntities();
             for (int i = 0; i < cameras.Count; i++)
@@ -99,9 +99,9 @@ namespace VECS.ECS.Presentation
                     ltw = entityManager.GetComponent<LocalToWorld>(mainCamera).Value;
                     entityManager.SetComponent(cam, new LocalToWorld() { Value = ltw });
                 }
-                var fustrum = entityManager.GetComponent<Camera>(cam);
-                Matrix4x4 projection = fustrum.ProjectionMatrix;
-                DebugDrawer.DrawFustrum(projection, ltw, Colour.White);
+                var frustum = entityManager.GetComponent<Camera>(cam);
+                Matrix4x4 projection = frustum.ProjectionMatrix;
+                DebugDrawer.DrawFrustum(projection, ltw, Colour.White);
             }
         }
 

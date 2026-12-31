@@ -18,7 +18,7 @@ layout(set = 0,binding = 1) readonly buffer RelfectionProbes {
 	CubeRelfectionData values[];
 } reflectionProbes;
 
-layout (set = 0, binding = 2) uniform samplerCube relfectionMap;
+layout (set = 0, binding = 2) uniform samplerCube reflectionMap;
 layout (set = 0, binding = 3) uniform sampler2D planarMap;
 layout (set = 0, binding = 4) uniform PlanarData{
 	mat4 viewProjection;
@@ -46,7 +46,7 @@ vec4 CubeReflection(){
 	vec3 cameraPosWorld = cameraData.values[constants.cameraIndex].inverseViewMatrix[3].xyz;    
 	vec3 V = normalize(cameraPosWorld - fragPosWS.xyz);
 	
-	return CubeRelfection(relfectionMap, V, fragNormalWS, reflectionProbes.values[0]);
+	return CubeRelfection(reflectionMap, V, fragNormalWS, reflectionProbes.values[0]);
 }
 void main()
 {

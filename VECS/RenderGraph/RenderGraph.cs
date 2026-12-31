@@ -6,7 +6,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using VECS.LowLevel;
 using VECS.Threading;
@@ -23,17 +22,17 @@ namespace VECS
         public static readonly string MainDepthAttachment = "MainDepthAttachment";
         public static readonly string PostProcessingColourAttachment = "PostProcessingColourAttachment";
 
-        private static Dictionary<string, RenderTargetDefintion> ResourceDefinitons = [];
-        private static Dictionary<string, RenderTarget> Resources = [];
-        private static List<string> MatchScreenSize = [];
-        private static List<RenderPass> Passes = [];
+        private static readonly Dictionary<string, RenderTargetDefinition> ResourceDefinitions = [];
+        private static readonly Dictionary<string, RenderTarget> Resources = [];
+        private static readonly List<string> MatchScreenSize = [];
+        private static readonly List<RenderPass> Passes = [];
         private static List<int> ExecutionOrder = [];
 
         private static bool Recompile = true;
 
 
-        private static HashSet<string> RemovePasses = [];
-        private static HashSet<string> DisabledPasses = [];
+        private static readonly HashSet<string> RemovePasses = [];
+        private static readonly HashSet<string> DisabledPasses = [];
         private static readonly Dictionary<PassCategory, ExecutionVariant> _cachedExecutionVariants = [];
 
 
@@ -53,9 +52,9 @@ namespace VECS
             return resource != null;
         }
 
-        public static bool GetResourceDefintion(string name, out RenderTargetDefintion rt)
+        public static bool GetResourceDefinition(string name, out RenderTargetDefinition rt)
         {
-            return ResourceDefinitons.TryGetValue(name,out  rt);
+            return ResourceDefinitions.TryGetValue(name,out  rt);
         }
 
         public static void RemoveResource(string name)
@@ -63,13 +62,13 @@ namespace VECS
             Resources.Remove(name);
         }
 
-        public static void AddResource(RenderTargetDefintion renderTargetDef)
+        public static void AddResource(RenderTargetDefinition renderTargetDef)
         {
             if (renderTargetDef.TargetDisplay != -1)
             {
                 MatchScreenSize.Add(renderTargetDef.Name);
             }
-            ResourceDefinitons[renderTargetDef.Name] = renderTargetDef;
+            ResourceDefinitions[renderTargetDef.Name] = renderTargetDef;
         }
 
         public static void AddResource(string name, RenderTarget renderTarget)
@@ -82,7 +81,7 @@ namespace VECS
 
             var attachment = GetResource(name);
 
-            if (GetResourceDefintion(name, out var rtDef))
+            if (GetResourceDefinition(name, out var rtDef))
             {
                 attachment = IRenderer.CreateOrUpdateRT(attachment, rtDef, extent);
             }
@@ -112,7 +111,7 @@ namespace VECS
                 }
             }
 
-            foreach (var item in ResourceDefinitons)
+            foreach (var item in ResourceDefinitions)
             {
                 if(!Resources.ContainsKey(item.Key))
                 {
@@ -300,12 +299,12 @@ namespace VECS
                                 currentLayout = inOutOps.PreExecuteOp = inputLayout;
                             }
 
-                            var nextOccurance = GetNextPassWithAttachment(i, RTName);
-                            if (nextOccurance.AttachmentResourceName != null)
+                            var nextOccurrence = GetNextPassWithAttachment(i, RTName);
+                            if (nextOccurrence.AttachmentResourceName != null)
                             {
-                                if (nextOccurance.InputLayoutExpectations != outputLayout)
+                                if (nextOccurrence.InputLayoutExpectations != outputLayout)
                                 {
-                                    outputLayout = nextOccurance.InputLayoutExpectations;
+                                    outputLayout = nextOccurrence.InputLayoutExpectations;
                                 }
                             }
 
@@ -366,7 +365,7 @@ namespace VECS
                 for (int j = groupRange.X; j < groupRange.X + groupRange.Y; j++)
                 {
                     int index = passIndices[j];
-                    ExecuatePass(passVariant.GetPass(index), passVariant.LocalExecuteOps[index], frameInfo);
+                    ExecutePass(passVariant.GetPass(index), passVariant.LocalExecuteOps[index], frameInfo);
                 }
             }
             return 0;
@@ -441,16 +440,16 @@ namespace VECS
             frameInfo = new(frameInfo, commandBuffer);
             BufferPool bufferPool = Application.ThreadDispatcher.GetThreadMemoryPool(frameInfo.WorkerThreadIndex);
 
-            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker = new(5, bufferPool);
+            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localBarrierTracker = new(5, bufferPool);
 
             for (int i = groupRange.X; i < groupRange.X + groupRange.Y; i++)
             {
                 int index = passIndices[i];
                 var imageOps = passVariant.LocalExecuteOps[index];
                 var pass = passVariant.GetPass(index);
-                GetLocalBarrierTracker(pass, imageOps, bufferPool, ref localbarrierTracker);
-                ExecuatePrimaryPerPass(pass, imageOps, localbarrierTracker, frameInfo);
-                localbarrierTracker.Clear();
+                GetLocalBarrierTracker(pass, imageOps, bufferPool, ref localBarrierTracker);
+                ExecutePrimaryPerPass(pass, imageOps, localBarrierTracker, frameInfo);
+                localBarrierTracker.Clear();
             }
 
             GraphicsDevice.EndLabelCmd(commandBuffer);
@@ -458,13 +457,13 @@ namespace VECS
             GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer).CheckResult("Failed to end command buffer!");
             
 
-            localbarrierTracker.Dispose(bufferPool);
+            localBarrierTracker.Dispose(bufferPool);
             return commandBuffer;
         }
 
         private static void GetExecutablePasses(ExecutionVariant passVariant, Span<int> passIndices, Span<Vector2Int> categoryGroups, int passesToExecute, out int groupCount)
         {
-            int localpassesToExecute = 0;
+            int localPassesToExecute = 0;
             groupCount = -1;
             PassCategory lastCategory = PassCategory.None;
             var localExecutePasses = passVariant.LocalExecutePass;
@@ -475,27 +474,27 @@ namespace VECS
                 {
                     lastCategory = Passes[localExecutePasses[i]].PassCategory;
                     groupCount++;
-                    categoryGroups[groupCount].X = localpassesToExecute;
+                    categoryGroups[groupCount].X = localPassesToExecute;
                     categoryGroups[groupCount].Y = 1;
                 }
                 else
                 {
                     categoryGroups[groupCount].Y++;
                 }
-                passIndices[localpassesToExecute++] = i;
+                passIndices[localPassesToExecute++] = i;
             }
             groupCount++;
-            Debug.Assert(passesToExecute == localpassesToExecute);
+            Debug.Assert(passesToExecute == localPassesToExecute);
         }
 
         private static QuickDictionary<int, VkImageLayout, IntEqualityComparer> GetLocalBarrierTracker(RenderPass pass, InOutOp[] imageOps, BufferPool memoryPool)
         {
-            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker = new(imageOps.Length, memoryPool);
-            GetLocalBarrierTracker(pass,imageOps,memoryPool,ref localbarrierTracker);
-            return localbarrierTracker;
+            QuickDictionary<int, VkImageLayout, IntEqualityComparer> localBarrierTracker = new(imageOps.Length, memoryPool);
+            GetLocalBarrierTracker(pass,imageOps,memoryPool,ref localBarrierTracker);
+            return localBarrierTracker;
         }
 
-        private static void GetLocalBarrierTracker(RenderPass pass, InOutOp[] imageOps, BufferPool memoryPool, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker)
+        private static void GetLocalBarrierTracker(RenderPass pass, InOutOp[] imageOps, BufferPool memoryPool, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> localBarrierTracker)
         {
             for (int i = 0; i < imageOps.Length; i++)
             {
@@ -503,7 +502,7 @@ namespace VECS
                 {
                     for (int j = 0; j < rt.Target.ImageCount; j++)
                     {
-                        localbarrierTracker.Add(rt.Target.GetTexture(j).Hash, imageOps[i].ActualInputOp, memoryPool);
+                        localBarrierTracker.Add(rt.Target.GetTexture(j).Hash, imageOps[i].ActualInputOp, memoryPool);
                     }
                 }
                 else
@@ -513,7 +512,7 @@ namespace VECS
             }
         }
 
-        private static void ExecuatePass(RenderPass pass, InOutOp[] imageOps, RendererFrameInfo frameInfo)
+        private static void ExecutePass(RenderPass pass, InOutOp[] imageOps, RendererFrameInfo frameInfo)
         {
             var commandBuffer = frameInfo.CommandBuffer;
 
@@ -522,47 +521,47 @@ namespace VECS
             Span<VkImageMemoryBarrier2> imageBarriers = stackalloc VkImageMemoryBarrier2[pass.ImageMemoryBarrierStackSize];
             BufferPool bufferPool = Application.ThreadDispatcher.GetThreadMemoryPool(frameInfo.WorkerThreadIndex);
 
-            var localbarrierTracker = GetLocalBarrierTracker(pass, imageOps, bufferPool);
+            var localBarrierTracker = GetLocalBarrierTracker(pass, imageOps, bufferPool);
 
 
-            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, false);
+            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localBarrierTracker, false);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
 
-            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localbarrierTracker);
+            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localBarrierTracker);
 
             imageBarriers.Clear();
 
-            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, true);
+            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localBarrierTracker, true);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
-            localbarrierTracker.Dispose(bufferPool);
+            localBarrierTracker.Dispose(bufferPool);
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        private static void ExecuatePrimaryPerPass(RenderPass pass, InOutOp[] imageOps, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker, RendererFrameInfo frameInfo)
+        private static void ExecutePrimaryPerPass(RenderPass pass, InOutOp[] imageOps, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localBarrierTracker, RendererFrameInfo frameInfo)
         {
             var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, pass.Name);
 
             Span<VkImageMemoryBarrier2> imageBarriers = stackalloc VkImageMemoryBarrier2[pass.ImageMemoryBarrierStackSize];
 
-            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, false);
+            int imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localBarrierTracker, false);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
 
-            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localbarrierTracker);
+            pass.ExecuteFunc(new(frameInfo, commandBuffer), ref localBarrierTracker);
 
             imageBarriers.Clear();
 
-            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localbarrierTracker, true);
+            imageBarrierCount = GetMemoryBarriers(pass, imageOps, imageBarriers, localBarrierTracker, true);
 
             MemoryBarrierHelper.ImageMemoryBarrier(commandBuffer, imageBarriers[..imageBarrierCount]);
 
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        private static int GetMemoryBarriers(RenderPass pass, InOutOp[] imageOps, Span<VkImageMemoryBarrier2> imageBarriers, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localbarrierTracker, bool output)
+        private static int GetMemoryBarriers(RenderPass pass, InOutOp[] imageOps, Span<VkImageMemoryBarrier2> imageBarriers, QuickDictionary<int, VkImageLayout, IntEqualityComparer> localBarrierTracker, bool output)
         {
             int imageBarrierCount = 0;
             for (int i = 0; i < pass.Attachments.Count; i++)
@@ -571,8 +570,8 @@ namespace VECS
                 var layout = output ? imageOps[i].PostExecuteOp : imageOps[i].PreExecuteOp;
                 if (layout != VkImageLayout.Undefined && TryGetResource(a.AttachmentResourceName, out var resource))
                 {
-                    imageBarrierCount += resource.Target.GetImageLayoutBarrierAuto(imageBarriers.Slice(imageBarrierCount, resource.Target.ImageCount), ref localbarrierTracker, layout);
-                    resource.Target.SetImageLayoutSilent(ref localbarrierTracker, layout);
+                    imageBarrierCount += resource.Target.GetImageLayoutBarrierAuto(imageBarriers.Slice(imageBarrierCount, resource.Target.ImageCount), ref localBarrierTracker, layout);
+                    resource.Target.SetImageLayoutSilent(ref localBarrierTracker, layout);
                 }
             }
 
@@ -656,7 +655,7 @@ namespace VECS
             {
                 if (inStack[node])
                 {
-                    throw new Exception("Cycle detected in rendergraph");
+                    throw new Exception("Cycle detected in RenderGraph");
                 }
 
                 if (visited[node])

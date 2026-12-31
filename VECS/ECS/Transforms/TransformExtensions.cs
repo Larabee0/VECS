@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 namespace VECS.ECS.Transforms
 {
     /// <summary>
-    /// Some transform extensions I wrote to make working with system.numberics easiers
+    /// Some transform extensions I wrote to make working with system.numerics easier
     /// </summary>
     public static class TransformExtensions
     {
@@ -355,17 +355,17 @@ namespace VECS.ECS.Transforms
         {
 
             const float epsilon = 1e-6f;
-            const float cutoff = (1f - 2f * epsilon) * (1f - 2f * epsilon);
+            const float cutOff = (1f - 2f * epsilon) * (1f - 2f * epsilon);
 
             // prepare the data
             var qv = new Vector4(q.X, q.Y, q.Z, q.W);
             var d1 = qv * new Vector4(qv.W) * new Vector4(2f); //xw, yw, zw, ww
             var d2 = qv * new Vector4(qv.Y, qv.Z, qv.X, qv.W) * new Vector4(2f); //xy, yz, zx, ww
             var d3 = qv * qv;
-            var euler = Vector3.Zero;
+            Vector3 euler;
 
             var y1 = d2.Z - d1.Y;
-            if (y1 * y1 < cutoff)
+            if (y1 * y1 < cutOff)
             {
                 var x1 = d2.Y + d1.X;
                 var x2 = d3.Z + d3.W - d3.Y - d3.X;
@@ -424,7 +424,7 @@ namespace VECS.ECS.Transforms
         }
         public static Quaternion EulerUnity(float x ,float y, float z)
         {
-            Vector3 euler = new Vector3
+            Vector3 euler = new()
             {
                 X = x * (MathF.PI / 180f),
                 Y = y * (MathF.PI / 180f),

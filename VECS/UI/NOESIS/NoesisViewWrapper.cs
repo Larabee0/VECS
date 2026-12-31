@@ -14,11 +14,11 @@ namespace VECS.UI
         private static readonly int inputTextureId = "inputTexture".GetShaderPropertyId();
         
         public FrameworkElement ControlTreeRoot;
-        private NoesisRenderTarget RenderTarget;
+        private readonly NoesisRenderTarget RenderTarget;
 
         private Texture2D RenderTargetTex2D => ((NoesisTexture)RenderTarget.Texture).Texture;
 
-        private Material _blitVariant;
+        private readonly Material _blitVariant;
 
         private int _framesSinceLastRender = 0;
 
@@ -187,7 +187,7 @@ namespace VECS.UI
             {
                 MouseButtonDown(mousePos.X, mousePos.Y, i, view);
                 MouseButtonUp(mousePos.X,mousePos.Y, i, view);
-                MouseButtonDoubleclick(mousePos.X, mousePos.Y, i, view);
+                MouseButtonDoubleClick(mousePos.X, mousePos.Y, i, view);
             }
             view.MouseMove(mousePos.X, mousePos.Y);
             if (!string.IsNullOrEmpty(input.Text))
@@ -201,7 +201,7 @@ namespace VECS.UI
             view.MouseWheel(mousePos.X, mousePos.Y, (int)input.MouseWheel * MOUSE_WHEEL_MULTIPLIER);
         }
 
-        private static void MouseButtonDoubleclick(int x, int y, MouseButton button, View view)
+        private static void MouseButtonDoubleClick(int x, int y, MouseButton button, View view)
         {
             if (InputManager.Instance.GetMouseButtonDoubleClicked((int)button))
             {

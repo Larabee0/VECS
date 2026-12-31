@@ -29,7 +29,7 @@ namespace VECS
             _imageExtent = new(width, height, depth);
             _imageImageViewType = VkImageViewType.Image3D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
 
             if (generateMipMaps)
             {
@@ -42,7 +42,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }

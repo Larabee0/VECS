@@ -35,7 +35,7 @@ namespace VECS.LowLevel
         {
             for (int i = 0; i < SwapChain.SWAP_CHAIN_IMAGE_COUNT; i++)
             {
-                GraphicsDevice.DeviceAPI.vkDestroySemaphore(SwapChain._renderCompleteSemaBINARY[i]);
+                GraphicsDevice.DeviceAPI.vkDestroySemaphore(SwapChain._renderCompleteSemaphoreBINARY[i]);
             }
         }
 
@@ -43,11 +43,11 @@ namespace VECS.LowLevel
         {
             VkSemaphoreCreateInfo semaphoreInfo = new();
             
-            SwapChain._renderCompleteSemaBINARY = new VkSemaphore[SwapChain.SWAP_CHAIN_IMAGE_COUNT];
+            SwapChain._renderCompleteSemaphoreBINARY = new VkSemaphore[SwapChain.SWAP_CHAIN_IMAGE_COUNT];
             for (int i = 0; i < SwapChain.SWAP_CHAIN_IMAGE_COUNT; i++)
             {
-                GraphicsDevice.DeviceAPI.vkCreateSemaphore(semaphoreInfo, null, out SwapChain._renderCompleteSemaBINARY[i]).CheckResult("Failed to create render semaphore!");
-                GraphicsDevice.SetObjectName(VkObjectType.Semaphore, SwapChain._renderCompleteSemaBINARY[i].Handle, $"RenderComplete_{i}");
+                GraphicsDevice.DeviceAPI.vkCreateSemaphore(semaphoreInfo, null, out SwapChain._renderCompleteSemaphoreBINARY[i]).CheckResult("Failed to create render semaphore!");
+                GraphicsDevice.SetObjectName(VkObjectType.Semaphore, SwapChain._renderCompleteSemaphoreBINARY[i].Handle, $"RenderComplete_{i}");
             }
         }
 

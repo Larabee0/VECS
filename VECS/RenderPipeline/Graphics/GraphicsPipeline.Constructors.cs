@@ -139,19 +139,19 @@ namespace VECS
 
             if (Transparent)
             {
-                _pipelineType = PipelineType.Transparent;
+                _pipelineType = GrahicsPipelineType.Transparent;
             }
             else if (_graphicsPipelineConfigInfo.colourFormats == null || _graphicsPipelineConfigInfo.colourFormats.Length == 0)
             {
-                _pipelineType = PipelineType.DepthOnly;
+                _pipelineType = GrahicsPipelineType.DepthOnly;
             }
             else if (_graphicsPipelineConfigInfo.colourFormats != null && _graphicsPipelineConfigInfo.colourFormats.Length <= 2)
             {
-                _pipelineType = PipelineType.Forward;
+                _pipelineType = GrahicsPipelineType.Forward;
             }
             else if(_graphicsPipelineConfigInfo.colourFormats != null && _graphicsPipelineConfigInfo.colourFormats.Length > 2)
             {
-                _pipelineType = PipelineType.Deferred;
+                _pipelineType = GrahicsPipelineType.Deferred;
             }
             CreateDefault();
 

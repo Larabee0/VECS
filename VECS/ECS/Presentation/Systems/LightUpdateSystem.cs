@@ -23,7 +23,6 @@
                         if (!entityManager.HasComponent<UpdateShadow>(e))
                         {
                             entityManager.AddComponent<UpdateShadow>(e);
-                            //entityManager.DiryQueries();
                         }
                     } 
                 }

@@ -42,7 +42,7 @@ namespace VECS
             _imageExtent = new(width, height, arrayLayers);
             _imageImageViewType = VkImageViewType.Image2DArray;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
             WrapModeW = addressMode;
@@ -59,7 +59,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
             CreateAdditionalImageViews();
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -76,7 +76,7 @@ namespace VECS
             _imageExtent = new(width, height, arrayLayers);
             _imageImageViewType = VkImageViewType.Image2DArray;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
             WrapModeW = addressMode;
@@ -90,7 +90,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
             CreateAdditionalImageViews();
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -119,7 +119,7 @@ namespace VECS
 
             Reload();
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -167,7 +167,7 @@ namespace VECS
             }
         }
 
-        public unsafe void CreateRedutiveImageViews()
+        public unsafe void CreateReductiveImageViews()
         {
             var createInfo = GetImageViewCreateInfo();
 
@@ -209,7 +209,7 @@ namespace VECS
             CreateAdditionalImageViews();
             if (recreateReductive)
             {
-                CreateRedutiveImageViews();
+                CreateReductiveImageViews();
             }
         }
 

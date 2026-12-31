@@ -369,7 +369,7 @@ namespace VECS
                 }
             }
 
-            if (pushConstants.HasPushConstrants)
+            if (pushConstants.HasPushConstants)
             {
                 VkPushConstantRange* pLayouts = stackalloc VkPushConstantRange[pushConstants.Count];
                 pushConstants.PopulateLayout(pLayouts);
@@ -384,8 +384,8 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static VkPipeline CreateComputePipeline(VkComputePipelineCreateInfo createInfo)
         {
-            GraphicsDevice.DeviceAPI.vkCreateComputePipeline(ShaderCache.Cache, createInfo, out var _pipline).CheckResult("Failed to create Compute Pipeline");
-            return _pipline;
+            GraphicsDevice.DeviceAPI.vkCreateComputePipeline(ShaderCache.Cache, createInfo, out var _pipeline).CheckResult("Failed to create Compute Pipeline");
+            return _pipeline;
         }
 
         public static unsafe VkPipeline CreateGraphicsPipeline(GraphicsPipelineConfigInfo configInfo, VkPipelineCreateFlags flags, params ShaderModule[] shaders)

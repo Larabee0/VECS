@@ -10,7 +10,7 @@ namespace VECS
         // https://vulkan.lunarg.com/doc/view/1.4.328.1/windows/antora/spec/latest/chapters/synchronization.html#synchronization-access-types-supported
         
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void SetImageLayout(VkCommandBuffer cmdbuffer,
+        internal static void SetImageLayout(VkCommandBuffer cmdBuffer,
             VkImage image,
             VkImageAspectFlags aspectMask,
             VkImageLayout oldImageLayout,
@@ -21,7 +21,7 @@ namespace VECS
             VkImageSubresourceRange subresourceRange = new(aspectMask, 0, 1, 0, 1);
             var barrier = GetImageLayoutBarrier(image, oldImageLayout, newImageLayout, subresourceRange, srcStageMask, dstStageMask);
 
-            ImageMemoryBarrier(cmdbuffer, new Span<VkImageMemoryBarrier2>(ref barrier));
+            ImageMemoryBarrier(cmdBuffer, new Span<VkImageMemoryBarrier2>(ref barrier));
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

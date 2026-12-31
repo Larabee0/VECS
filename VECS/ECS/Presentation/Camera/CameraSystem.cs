@@ -13,10 +13,10 @@ namespace VECS.ECS.Presentation
     public class CameraSystem : SystemBase
     {
 
-        EntityQuery _cameraQueryPerspective; // query for persepctive cameras
+        EntityQuery _cameraQueryPerspective; // query for perspective cameras
         EntityQuery _cameraQueryOrthographic; // query for orthographic cameras
         EntityQuery _cameraQueryIndex; // query for indexing cameras
-        EntityQuery _cameraInitQuery; // initalises camera entities that lack the camera component type.
+        EntityQuery _cameraInitQuery; // initialises camera entities that lack the camera component type.
 
         EntityQuery _cameraMotion; // query to update camera position and rotation.
 
@@ -79,7 +79,7 @@ namespace VECS.ECS.Presentation
 
             if (_cameraQueryPerspective.HasEntities)
             {
-                UpdatePersectiveCameras(entityManager);
+                UpdatePerspectiveCameras(entityManager);
 
             }
             if (_cameraQueryOrthographic.HasEntities)
@@ -108,10 +108,10 @@ namespace VECS.ECS.Presentation
         }
 
         /// <summary>
-        /// computes the camera view and projection matrices for each Persective Camera
+        /// computes the camera view and projection matrices for each Perspective Camera
         /// </summary>
         /// <param name="entityManager"></param>
-        private void UpdatePersectiveCameras(EntityManager entityManager)
+        private void UpdatePerspectiveCameras(EntityManager entityManager)
         {
             float aspect = 1;
 
@@ -147,8 +147,8 @@ namespace VECS.ECS.Presentation
             if (InputManager.Instance.GetKeyUp(SDL_Keycode.F6))
             {
                 var per = entityManager.GetComponent<CameraPerspective>(entity);
-                per.CullMode = CullModeFlags.Fustrum | CullModeFlags.Distance;
-                Console.WriteLine("Fustrum + distance culling {0}", entity.Id);
+                per.CullMode = CullModeFlags.Frustum | CullModeFlags.Distance;
+                Console.WriteLine("Frustum + distance culling {0}", entity.Id);
                 entityManager.SetComponent(entity, per);
             }
 
@@ -186,7 +186,7 @@ namespace VECS.ECS.Presentation
         }
 
         /// <summary>
-        /// computes the camera view and orthographic matrices for each Persective Camera
+        /// computes the camera view and orthographic matrices for each Perspective Camera
         /// </summary>
         /// <param name="entityManager"></param>
         private void UpdateOrthographicCameras(EntityManager entityManager)
@@ -238,11 +238,11 @@ namespace VECS.ECS.Presentation
 
         public static Matrix4x4 GLMPerspectiveProject(float fov, float aspect,float zNear, float zFar)
         {
-            float tanHalfFovy = MathF.Tan(fov / 2);
+            float tanHalfFovY = MathF.Tan(fov / 2);
 
             var result = new Matrix4x4();
-            result[0,0] = 1f / (aspect * tanHalfFovy);
-            result[1, 1] = 1f / (tanHalfFovy);
+            result[0,0] = 1f / (aspect * tanHalfFovY);
+            result[1, 1] = 1f / (tanHalfFovY);
             result[2, 2] = - (zFar + zNear) / (zFar - zNear);
             result[2, 3] = -1;
             result[3, 2] = -(2 * zFar * zNear) / (zFar - zNear);
@@ -308,7 +308,7 @@ namespace VECS.ECS.Presentation
                 return;
             }
 
-            // inital camera positon and rotation
+            // initial camera position and rotation
             Translation translation = entityManager.GetComponent<Translation>(entity);
             Rotation rotation = entityManager.GetComponent<Rotation>(entity);
 

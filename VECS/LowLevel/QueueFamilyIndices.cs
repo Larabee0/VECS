@@ -1,7 +1,7 @@
 namespace VECS.LowLevel
 {
     /// <summary>
-    /// graphics queue famil indices.
+    /// graphics queue family indices.
     /// </summary>
     public struct QueueFamilyIndices
     {

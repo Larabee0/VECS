@@ -16,7 +16,7 @@ namespace VECS
 
         private void OnMaterialAdded(Material newMaterial)
         {
-            if (newMaterial.Pipeline.PipelineType != PipelineType.Transparent) return;
+            if (newMaterial.Pipeline.PipelineType != GrahicsPipelineType.Transparent) return;
             TransparentMats.Add(newMaterial.CombinedHash);
         }
 

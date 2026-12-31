@@ -5,10 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Numerics;
-using System.Text;
-#if PARALLEL_SHADER_LOADING
-using System.Threading.Tasks;
-#endif
 using VECS.LowLevel;
 using Vortice.SPIRV.Reflect;
 using Vortice.Vulkan;
@@ -45,9 +41,9 @@ namespace VECS
         public static string PreCompiledShaders => Path.Combine(ShaderCompiler.ShaderFilePath, "PreCompiled");
 
 
-        private readonly ConcurrentBag<string> _registedPipelines = [];
+        private readonly ConcurrentBag<string> _registeredPipelines = [];
 
-        private readonly ConcurrentBag<int> _registedLayouts = [];
+        private readonly ConcurrentBag<int> _registeredLayouts = [];
 
         public readonly string EntryPoint;
 
@@ -156,7 +152,7 @@ namespace VECS
 
             HashSet<string> pipelines = [];
 
-            foreach (var item in _registedPipelines)
+            foreach (var item in _registeredPipelines)
             {
                 if (pipelines.Contains(item))
                 {
@@ -179,7 +175,7 @@ namespace VECS
                 }
             }
 
-            foreach(var item in _registedLayouts)
+            foreach(var item in _registeredLayouts)
             {
                 ShaderPipelineLayout.EnqueueForDisposal(AssetDataBase<ShaderPipelineLayout>.GetHashed(item));
             }
@@ -187,17 +183,17 @@ namespace VECS
 
         internal void RegisterLayout(ShaderPipelineLayout layout)
         {
-            _registedLayouts.Add(layout.Hash);
+            _registeredLayouts.Add(layout.Hash);
         }
 
         internal void RegisterGraphicsPipeline(GraphicsPipeline pipeline)
         {
-            _registedPipelines.Add(pipeline.AssetName);
+            _registeredPipelines.Add(pipeline.AssetName);
         }
 
         internal void RegisterComputePipeline(ComputePipeline pipeline)
         {
-            _registedPipelines.Add(pipeline.AssetName);
+            _registeredPipelines.Add(pipeline.AssetName);
         }
 
         public override void Dispose()

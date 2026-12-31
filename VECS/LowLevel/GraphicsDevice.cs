@@ -196,12 +196,12 @@ namespace VECS.LowLevel
             VkCommandBufferInheritanceInfo inheritanceInfo = new();
 
 
-            VkCommandBufferBeginInfo begininfo = new()
+            VkCommandBufferBeginInfo beginInfo = new()
             {
                 pInheritanceInfo = &inheritanceInfo,
                 flags = VkCommandBufferUsageFlags.SimultaneousUse
             };
-            _deviceApi.vkBeginCommandBuffer(commandBuffer, &begininfo);
+            _deviceApi.vkBeginCommandBuffer(commandBuffer, &beginInfo);
         }
 
         public static void ExecuteSecondaryCommandBuffers(VkCommandBuffer playbackCmd, Span<VkCommandBuffer> commandBuffers)
@@ -221,7 +221,7 @@ namespace VECS.LowLevel
         }
 
         /// <summary>
-        /// Used by the swapchain class to work out what which VkFormat from the given candidates is supported
+        /// Used by the SwapChain class to work out what which VkFormat from the given candidates is supported
         /// by the currently selected physical device <see cref="_physicalDevice"/>
         /// </summary>
         /// <param name="candidates">VkFormats to pick from</param>
@@ -271,7 +271,7 @@ namespace VECS.LowLevel
             FreeSingleTime(commandBufferInfo);
         }
 
-        private static ConcurrentQueue<VkFence> _freeFences = [];
+        private readonly static ConcurrentQueue<VkFence> _freeFences = [];
 
         private static VkFence GetFence()
         {
@@ -307,11 +307,11 @@ namespace VECS.LowLevel
             DeviceAPI.vkGetDeviceFaultInfoEXT(&countsExt, null);
             VkDeviceFaultInfoEXT infos = new();
 
-            Span<VkDeviceFaultAddressInfoKHR> addresInfos = stackalloc VkDeviceFaultAddressInfoKHR[(int)countsExt.addressInfoCount];
+            Span<VkDeviceFaultAddressInfoKHR> addressInfos = stackalloc VkDeviceFaultAddressInfoKHR[(int)countsExt.addressInfoCount];
             Span<VkDeviceFaultVendorInfoKHR> vendorInfos = stackalloc VkDeviceFaultVendorInfoKHR[(int)countsExt.addressInfoCount];
             Span<byte> binaryData = stackalloc byte[(int)countsExt.vendorBinarySize];
 
-            fixed (VkDeviceFaultAddressInfoKHR* ptrAddressInfos = addresInfos)
+            fixed (VkDeviceFaultAddressInfoKHR* ptrAddressInfos = addressInfos)
             {
                 infos.pAddressInfos = ptrAddressInfos;
             }

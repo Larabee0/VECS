@@ -31,7 +31,7 @@ namespace VECS
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
 
             if (generateMipMaps)
             {
@@ -44,7 +44,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -59,7 +59,7 @@ namespace VECS
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
             WrapModeW = addressMode;
@@ -75,7 +75,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -90,7 +90,7 @@ namespace VECS
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
 
@@ -109,7 +109,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -118,13 +118,13 @@ namespace VECS
             AssetDataBase<Texture2D>.Add(this);
         }
 
-        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkSamplerMipmapMode mipmapMode, VkBorderColor borderColor, VkFilter samplerFilter, bool generateMipMaps = true)
+        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkSamplerMipmapMode mipmapMode, VkBorderColor borderColour, VkFilter samplerFilter, bool generateMipMaps = true)
         {
             AssetName = name;
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
             WrapModeW = addressMode;
@@ -133,7 +133,7 @@ namespace VECS
             CompareEnable = compareEnabled;
             CompareOp = compareOp;
             MipMapMode = mipmapMode;
-            BorderColour = borderColor;
+            BorderColour = borderColour;
             MagFilter = samplerFilter;
             MinFilter = samplerFilter;
 
@@ -148,7 +148,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -163,7 +163,7 @@ namespace VECS
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             _sharingMode = VkSharingMode.Concurrent;
 
             _queueFamilyIndices = [.. queueIndices];
@@ -179,7 +179,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -194,7 +194,7 @@ namespace VECS
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             _sharingMode = VkSharingMode.Concurrent;
             WrapModeU = samplerMode;
             WrapModeV = samplerMode;
@@ -214,7 +214,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -223,13 +223,13 @@ namespace VECS
             AssetDataBase<Texture2D>.Add(this);
         }
 
-        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkBorderColor borderColor, uint[] queueIndices, bool generateMipMaps = true)
+        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkBorderColor borderColour, uint[] queueIndices, bool generateMipMaps = true)
         {
             AssetName = name;
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             _sharingMode = VkSharingMode.Concurrent;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
@@ -238,7 +238,7 @@ namespace VECS
             AnisoLevel = anisoLevel;
             CompareEnable = compareEnabled;
             CompareOp = compareOp;
-            BorderColour = borderColor;
+            BorderColour = borderColour;
 
             _queueFamilyIndices = [.. queueIndices];
 
@@ -253,7 +253,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -262,13 +262,13 @@ namespace VECS
             AssetDataBase<Texture2D>.Add(this);
         }
 
-        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkBorderColor borderColor, bool generateMipMaps = true)
+        public Texture2D(string name, int width, int height, VkFormat textureFormat, VkImageUsageFlags usage, VkSamplerAddressMode addressMode, int anisoLevel, bool compareEnabled, VkCompareOp compareOp, VkBorderColor borderColour, bool generateMipMaps = true)
         {
             AssetName = name;
             _imageExtent = new(width, height, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = textureFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
             //_sharingMode = VkSharingMode.Concurrent;
             WrapModeU = addressMode;
             WrapModeV = addressMode;
@@ -277,7 +277,7 @@ namespace VECS
             AnisoLevel = anisoLevel;
             CompareEnable = compareEnabled;
             CompareOp = compareOp;
-            BorderColour = borderColor;
+            BorderColour = borderColour;
 
             if (generateMipMaps)
             {
@@ -290,7 +290,7 @@ namespace VECS
 
             this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
@@ -306,7 +306,7 @@ namespace VECS
             _imageImageViewType = VkImageViewType.Image2D;
             _sampleCountFlags = sampleCountFlags;
             _imageFormat = format;
-            _useageFlags = usage;
+            _usageFlags = usage;
 
             if (generateMipMaps)
             {
@@ -323,7 +323,7 @@ namespace VECS
             _imageExtent = new(metaFile.KtxFiles[0].header.PixelWidth, metaFile.KtxFiles[0].header.PixelHeight, 1);
             _imageImageViewType = VkImageViewType.Image2D;
             _imageFormat = metaFile.LoadedFormat;
-            _useageFlags = usage;
+            _usageFlags = usage;
 
             if (metaFile.MipMaps)
             {
@@ -337,7 +337,7 @@ namespace VECS
 
             //this.CreateImageView(GetImageViewCreateInfo());
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }

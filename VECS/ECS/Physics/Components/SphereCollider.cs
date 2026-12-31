@@ -1,5 +1,4 @@
 ﻿using BepuPhysics.Collidables;
-using VECS.ECS;
 
 namespace VECS.ECS.Physics
 {

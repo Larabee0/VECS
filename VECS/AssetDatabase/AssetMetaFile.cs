@@ -111,7 +111,7 @@ namespace VECS
                 return metaFile;
             }
 
-            Console.WriteLine("Uknown Meta File Type: \"{0}\"", metaFile.Type);
+            Console.WriteLine("Unknown Meta File Type: \"{0}\"", metaFile.Type);
 
             return null;
         }

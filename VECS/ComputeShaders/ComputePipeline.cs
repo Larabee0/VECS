@@ -68,7 +68,7 @@ namespace VECS
 
             for (uint setIndex = 0; setIndex < _descriptorSetCount; setIndex++)
             {
-                result[setIndex] = new DescriptorSetInfo(_descriptorSetLayouts[setIndex], _descriptorSetInfos[setIndex]._descriptorBindings, true, _descriptorSetInfos[setIndex].UnifromBufferOffset, 1);
+                result[setIndex] = new DescriptorSetInfo(_descriptorSetLayouts[setIndex], _descriptorSetInfos[setIndex]._descriptorBindings, true, _descriptorSetInfos[setIndex].UniformBufferOffset, 1);
                 result[setIndex].SetDescriptorBufferDebugName($"DescriptorBuffer_TMP_{AssetName}_Set_{setIndex}");
             }
             return result;
@@ -136,7 +136,7 @@ namespace VECS
                         variant.pUniformBuffer = pipelineAlloc;
                     }
 
-                    variant.DiposeTemporaryBuffers();
+                    variant.DisposeTemporaryBuffers();
                     variant.localUniformAllocation = false;
                 }
 
@@ -384,7 +384,7 @@ namespace VECS
                 }
             }
 
-            // remapping for textures and storage buffer regions doesnt work bc lookuprpoperty will return false for global properties
+            // remapping for textures and storage buffer regions doesn't work bc lookUpProperty will return false for global properties
             // it needs complete remap even for global properties
 
             foreach (var oldProperty in oldShaderProperties)

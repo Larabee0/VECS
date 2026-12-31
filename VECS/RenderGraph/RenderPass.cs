@@ -135,7 +135,7 @@ namespace VECS
             {
                 throw new ArgumentException("PassCategory cannot be None");
             }
-            throw new ArgumentException($"PassCategory '{PassCategory}' is a Combination category. Passes can only be defined into the discrete categories, the masks are exclusively for rendergraph execution.");
+            throw new ArgumentException($"PassCategory '{PassCategory}' is a Combination category. Passes can only be defined into the discrete categories, the masks are exclusively for RenderGraph execution.");
         }
     }
 

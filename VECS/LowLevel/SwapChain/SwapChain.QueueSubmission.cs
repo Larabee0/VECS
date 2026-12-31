@@ -8,7 +8,7 @@ namespace VECS.LowLevel
     {
         internal static bool RecreateSwapChain { get; set; }
 
-        public static Action<int> GraphicsCallback;
+        public static Action<int> GraphicsCallBack;
 
         internal static void StartTimelineWorkers()
         {
@@ -22,7 +22,7 @@ namespace VECS.LowLevel
 
         public static unsafe void BuildGraphicsCommands(int frameIndex, uint imageCount, uint* imageIndices)
         {
-            GraphicsCallback?.Invoke((int)imageIndices[0]);
+            GraphicsCallBack?.Invoke((int)imageIndices[0]);
         }
     }
 }

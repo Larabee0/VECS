@@ -5,7 +5,7 @@ namespace VECS.ECS
 {
     /// <summary>
     /// Defines an entity query to get entities from the entity world with certain components
-    /// With all rqeuires an entity to have all the given components
+    /// With all requires an entity to have all the given components
     /// With none requires an entity to not have the given the components
     /// With any requires the entity to have at least one of the given components
     /// </summary>
@@ -15,7 +15,7 @@ namespace VECS.ECS
         private List<int> _withNone = []; // cannot have any of these
         private List<int> _withAny = []; // must have one of these
 
-        // hashsets of the above lists for O(n) comparison hashset to hashset instead of O(n+m)
+        // HashSets of the above lists for O(n) comparison HashSet to HashSet instead of O(n+m)
         private readonly HashSet<int> _withAllSet = [];
         private readonly HashSet<int> _withNoneSet = [];
         private readonly HashSet<int> _withAnySet = [];
@@ -23,9 +23,9 @@ namespace VECS.ECS
         private readonly EntityManager _entityManager; // probably want to eliminate this reference.
         private readonly List<Entity> entities = [];
         private bool _built = false; // indicate the query has been built so can be used
-        private bool _stale = true; // indicates the query should be updated, _hasEnitities will be invalid
-        private bool _staleNextFrame = true; // indicates the query should be updated, _hasEnitities will be invalid
-        private bool _hasEnitities = false;
+        private bool _stale = true; // indicates the query should be updated, _hasEntities will be invalid
+        private bool _staleNextFrame = true; // indicates the query should be updated, _hasEntities will be invalid
+        private bool _hasEntities = false;
         public bool Built => _built;
 
         public bool HasEntities
@@ -35,13 +35,13 @@ namespace VECS.ECS
             {
                 if (!Built)
                 {
-                    throw new InvalidOperationException("Cannot check enities in unbuilt EntityQuery");
+                    throw new InvalidOperationException("Cannot check entities in unbuilt EntityQuery");
                 }
                 if (Stale)
                 {
                     AnyEntities();
                 }
-                return _hasEnitities;
+                return _hasEntities;
             }
         }
 
@@ -89,7 +89,7 @@ namespace VECS.ECS
                     invalidTypes = $"{invalidTypes}, {_entityManager.GetComponentName(invalid)}";
                 }
 
-                throw new InvalidOperationException($"WithAll query may not contain component types present in _withNone!\nComponent Type mistmatch {invalidTypes}");
+                throw new InvalidOperationException($"WithAll query may not contain component types present in _withNone!\nComponent Type mismatch {invalidTypes}");
             }
 
             if (_withAny.Count > 0)
@@ -127,7 +127,7 @@ namespace VECS.ECS
                     invalidTypes = $"{invalidTypes}, {_entityManager.GetComponentName(invalid)}";
                 }
 
-                throw new InvalidOperationException($"WithNone query may not contain component types present in _withAll\nComponent Type mistmatch {invalidTypes}");
+                throw new InvalidOperationException($"WithNone query may not contain component types present in _withAll\nComponent Type mismatch {invalidTypes}");
             }
             if (none.Overlaps(_withAny))
             {
@@ -138,7 +138,7 @@ namespace VECS.ECS
                     invalidTypes = $"{invalidTypes}, {_entityManager.GetComponentName(invalid)}";
                 }
 
-                throw new InvalidOperationException($"WithNone query may not contain component types present in _withAny!\nComponent Type mistmatch {invalidTypes}");
+                throw new InvalidOperationException($"WithNone query may not contain component types present in _withAny!\nComponent Type mismatch {invalidTypes}");
             }
 
             return this;
@@ -174,7 +174,7 @@ namespace VECS.ECS
                     invalidTypes = $"{invalidTypes}, {_entityManager.GetComponentName(invalid)}";
                 }
 
-                throw new InvalidOperationException($"WithAny query may not contain component types present in _withNone!\nComponent Type mistmatch {invalidTypes}");
+                throw new InvalidOperationException($"WithAny query may not contain component types present in _withNone!\nComponent Type mismatch {invalidTypes}");
             }
 
             if (_withAll.Count > 0)
@@ -189,7 +189,7 @@ namespace VECS.ECS
 
         /// <summary>
         /// Marks the query as built (no longer editable)
-        /// This initalises the hashsets
+        /// This initialises the HashSets
         /// </summary>
         /// <returns></returns>
         public EntityQuery Build()
@@ -246,7 +246,7 @@ namespace VECS.ECS
 
         /// <summary>
         /// Should be a very fast way of checking if the query has any entities right now.
-        /// Hashset to hashset overlap/supersetof as this is hashset to hashset comparison all should be O(n) where n = elements in each query set.
+        /// HashSet to HashSet overlap/super set of as this is HashSet to HashSet comparison all should be O(n) where n = elements in each query set.
         /// This will be parallel with high number of archetypes
         /// 
         /// This does not allocate any memory
@@ -282,7 +282,7 @@ namespace VECS.ECS
             // });
 
             _stale = false;
-            _hasEnitities = any;
+            _hasEntities = any;
 
             return any;
         }

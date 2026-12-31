@@ -19,7 +19,7 @@ namespace VECS
 
         public PushConstantsInfo[] PushConstantsInfo => _pushConstantsInfos;
 
-        public bool HasPushConstrants => PushConstantsInfo != null && _pushConstantsCount > 0;
+        public bool HasPushConstants => PushConstantsInfo != null && _pushConstantsCount > 0;
         public int Count => _pushConstantsCount;
         public uint UCount => (uint)_pushConstantsCount;
 
@@ -227,7 +227,7 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public unsafe static void BindPushConstants<T>(this PushConstantsHandler handler, VkCommandBuffer commandBuffer, VkPipelineLayout pipelineLayout, Span<T> buffer) where T : unmanaged
         {
-            Debug.Assert(buffer.Length * sizeof(T) == handler.BufferInstanceSize,$"PushConstantType [{typeof(T).ToString()}] Size: {sizeof(T)} does not match pushblock size: {handler.BufferInstanceSize}");
+            Debug.Assert(buffer.Length * sizeof(T) == handler.BufferInstanceSize,$"PushConstantType [{typeof(T).ToString()}] Size: {sizeof(T)} does not match push block size: {handler.BufferInstanceSize}");
 
             for (int i = 0; i < handler.Count; i++)
             {

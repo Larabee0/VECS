@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
@@ -20,22 +19,22 @@ namespace VECS
         
         private static readonly Vector2 _min = new(-1, -1);
         private static readonly Vector2 _max = new(1, 1);
-        private readonly Vector4[] _fustrumVerts = new Vector4[16*6];
-        private GPUBuffer<Vector3> _circleBuffer;
-        private SwapChainBuffer<Vector3> _frustrumBuffer;
-        private GPUBuffer<Vector3> _cubeBuffer;
-        private SwapChainBuffer<Matrix3x2> _lineBuffer;
-        private SwapChainBuffer<ModelMatrices> _matrices;
-        private SwapChainBuffer<Vector4> _colours;
+        private readonly Vector4[] _frustumVerts = new Vector4[16*6];
+        private readonly GPUBuffer<Vector3> _circleBuffer;
+        private readonly SwapChainBuffer<Vector3> _frustumBuffer;
+        private readonly GPUBuffer<Vector3> _cubeBuffer;
+        private readonly SwapChainBuffer<Matrix3x2> _lineBuffer;
+        private readonly SwapChainBuffer<ModelMatrices> _matrices;
+        private readonly SwapChainBuffer<Vector4> _colours;
                 
-        private SwapChainBuffer<VkDrawIndirectCommand> _drawBuffer;
+        private readonly SwapChainBuffer<VkDrawIndirectCommand> _drawBuffer;
                 
         private readonly Queue<Line> _lineQueue = new();
                 
         private readonly Queue<DrawCube> _wireCubes = new();
                 
         private readonly Queue<Sphere> _wireSpheres = new();
-        private readonly Queue<Fustrum> _fustrums = new();
+        private readonly Queue<Frustum> _frustums = new();
 
         private int _drawIndex;
         private int _drawBufferIndex;
@@ -51,14 +50,14 @@ namespace VECS
             Instance = this;
             _circleBuffer = new(32, VkBufferUsageFlags.VertexBuffer | VkBufferUsageFlags.TransferDst, true, false, false);
             
-            _frustrumBuffer = new(16 * 1000, VkBufferUsageFlags.VertexBuffer | VkBufferUsageFlags.TransferDst, true, false);
+            _frustumBuffer = new(16 * 1000, VkBufferUsageFlags.VertexBuffer | VkBufferUsageFlags.TransferDst, true, false);
             _cubeBuffer = new(16, VkBufferUsageFlags.VertexBuffer | VkBufferUsageFlags.TransferDst, true, false, true);
             _lineBuffer = new(MAX_LINES, VkBufferUsageFlags.VertexBuffer | VkBufferUsageFlags.TransferDst, true, false);
             _drawBuffer = new(Pipeline.MAX_VARIANTS, VkBufferUsageFlags.TransferDst | VkBufferUsageFlags.IndirectBuffer, true);
             _matrices = new(32, VkBufferUsageFlags.StorageBuffer, true);
             _colours = new(32, VkBufferUsageFlags.StorageBuffer, true);
 
-            _frustrumBuffer.SetDebugName("DebugDrawer_FustrumBuffer");
+            _frustumBuffer.SetDebugName("DebugDrawer_FrustumBuffer");
             _circleBuffer.SetDebugName("DebugDrawer_WireCircle_mesh");
             _cubeBuffer.SetDebugName("DebugDrawer_WireCube_Mesh");
             _lineBuffer.SetDebugName("DebugDrawer_Line_Mesh");
@@ -75,13 +74,13 @@ namespace VECS
             DebugWireFrame.SetStorageBuffer(ShaderProperties.ColourBufferId, _colours);
 
 
-            new GPUBufferAsset("DebugDrawer_WireCircle_mesh", _circleBuffer);
-            new GPUBufferAsset("DebugDrawer_WireCube_Mesh", _cubeBuffer);
-            new SwapChainBufferAsset("DebugDrawer_FustrumBuffer", _frustrumBuffer);
-            new SwapChainBufferAsset("DebugDrawer_Line_Mesh", _lineBuffer);
-            new SwapChainBufferAsset("DebugDrawer_DrawCmds", _drawBuffer);
-            new SwapChainBufferAsset("DebugDrawer_Transforms", _matrices);
-            new SwapChainBufferAsset("DebugDrawer_Colours", _colours);
+            _ = new GPUBufferAsset("DebugDrawer_WireCircle_mesh", _circleBuffer);
+            _ = new GPUBufferAsset("DebugDrawer_WireCube_Mesh", _cubeBuffer);
+            _ = new SwapChainBufferAsset("DebugDrawer_FrustumBuffer", _frustumBuffer);
+            _ = new SwapChainBufferAsset("DebugDrawer_Line_Mesh", _lineBuffer);
+            _ = new SwapChainBufferAsset("DebugDrawer_DrawCmds", _drawBuffer);
+            _ = new SwapChainBufferAsset("DebugDrawer_Transforms", _matrices);
+            _ = new SwapChainBufferAsset("DebugDrawer_Colours", _colours);
         }
 
         public void AddToRenderGraph()
@@ -107,7 +106,7 @@ namespace VECS
 
         private bool AnyDebugItems(RendererFrameInfo info)
         {
-            return _lineQueue.Count != 0 || _wireCubes.Count != 0 || _wireSpheres.Count != 0 || _fustrums.Count != 0;
+            return _lineQueue.Count != 0 || _wireCubes.Count != 0 || _wireSpheres.Count != 0 || _frustums.Count != 0;
         }
 
         private void DebugPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
@@ -115,7 +114,7 @@ namespace VECS
             LinePass(frameInfo);
             WireCubesPass(frameInfo);
             WireSpheresPass(frameInfo);
-            FustrumPass(frameInfo);
+            FrustumPass(frameInfo);
         }
 
         public void SetEnabled(bool enabled)
@@ -124,11 +123,11 @@ namespace VECS
             Enabled = enabled;
             if (Enabled)
             {
-                RenderGraph.EnablePass("DebugLines", "DebugWireCubes", "DebugWireSpheres", "DebugFustrums");
+                RenderGraph.EnablePass("DebugLines", "DebugWireCubes", "DebugWireSpheres", "DebugFrustums");
             }
             else
             {
-                RenderGraph.DisablePass("DebugLines", "DebugWireCubes", "DebugWireSpheres", "DebugFustrums");
+                RenderGraph.DisablePass("DebugLines", "DebugWireCubes", "DebugWireSpheres", "DebugFrustums");
             }
         }
 
@@ -142,7 +141,7 @@ namespace VECS
             if ((_lineQueue.Count > 0)
                 || (_wireCubes.Count > 0)
                 || (_wireSpheres.Count > 0)
-                || (_fustrums.Count > 0))
+                || (_frustums.Count > 0))
             {
                 var drawCount = _wireCubes.Count +( _wireSpheres.Count*4) + _lineQueue.Count;
 
@@ -156,7 +155,7 @@ namespace VECS
             }
             _drawIndex = 0;
             _drawBufferIndex = 0;
-            SetandWriteBuffers();
+            SetAndWriteBuffers();
         }
 
         private void LinePass(RendererFrameInfo frameInfo)
@@ -212,7 +211,7 @@ namespace VECS
 
             while (_wireCubes.TryDequeue(out var aabb))
             {
-                matrices[_drawIndex] = TransformExtensions.TRS(aabb.Center, aabb.Orientation, aabb.Size);
+                matrices[_drawIndex] = TransformExtensions.TRS(aabb.Centre, aabb.Orientation, aabb.Size);
                 colours[_drawIndex] = aabb.Colour.ToColour();
                 _drawIndex++;
             }
@@ -241,12 +240,12 @@ namespace VECS
 
             while (_wireSpheres.TryDequeue(out var sphere))
             {
-                var center = sphere.Bounds.AsVector3();
+                var centre = sphere.Bounds.AsVector3();
                 var radius = new Vector3(sphere.Bounds.W <= 0 ? 1 : sphere.Bounds.W);
-                var a = TransformExtensions.TRS(center, new Vector3(), radius);
-                var b = TransformExtensions.TRS(center, new Vector3(TransformExtensions.Deg2Rad * 90f, 0, 0), radius);
-                var c = TransformExtensions.TRS(center, new Vector3(0, TransformExtensions.Deg2Rad * 90f, 0), radius);
-                var d = TransformExtensions.TRS(center, new Vector3(0, 0, TransformExtensions.Deg2Rad * 90f), radius);
+                var a = TransformExtensions.TRS(centre, new Vector3(), radius);
+                var b = TransformExtensions.TRS(centre, new Vector3(TransformExtensions.Deg2Rad * 90f, 0, 0), radius);
+                var c = TransformExtensions.TRS(centre, new Vector3(0, TransformExtensions.Deg2Rad * 90f, 0), radius);
+                var d = TransformExtensions.TRS(centre, new Vector3(0, 0, TransformExtensions.Deg2Rad * 90f), radius);
 
                 matrices[_drawIndex] = a;
                 matrices[_drawIndex + 1] = b;
@@ -267,55 +266,55 @@ namespace VECS
             Presenter.Instance.Renderer.EndForwardRendering(frameInfo);
         }
 
-        private void FustrumPass(RendererFrameInfo frameInfo)
+        private void FrustumPass(RendererFrameInfo frameInfo)
         {
-            if (_fustrums.Count == 0) return;
+            if (_frustums.Count == 0) return;
             Matrix4x4 view = CameraSystem.GetViewMatrix(Matrix4x4.Identity);
             Matrix4x4 projection;
             int vertexOffset = 0;
             var matrices = _matrices.HostBuffer;
             var colours = _colours.HostBuffer;
             var draws = _drawBuffer.HostBuffer;
-            var drawCount = _fustrums.Count;
+            var drawCount = _frustums.Count;
             var indirectStartIndex = _drawBufferIndex;
-            while (_fustrums.TryDequeue(out var fustrum))
+            while (_frustums.TryDequeue(out var frustum))
             {
-                Matrix4x4.Invert(view * fustrum.Projection, out projection);
+                Matrix4x4.Invert(view * frustum.Projection, out projection);
 
                 // scale = 1
-                _fustrumVerts[vertexOffset + 0] = Vector4.Transform(new Vector4(_min, 1, 1), projection);
-                _fustrumVerts[vertexOffset + 1] = Vector4.Transform(new Vector4(_min.X, _max.Y, 1, 1), projection);
-                _fustrumVerts[vertexOffset + 2] = Vector4.Transform(new Vector4(_max, 1, 1), projection);
-                _fustrumVerts[vertexOffset + 3] = Vector4.Transform(new Vector4(_max.X, _min.Y, 1, 1), projection);
-                _fustrumVerts[vertexOffset + 4] = Vector4.Transform(new Vector4(_min, 1, 1), projection);
+                _frustumVerts[vertexOffset + 0] = Vector4.Transform(new Vector4(_min, 1, 1), projection);
+                _frustumVerts[vertexOffset + 1] = Vector4.Transform(new Vector4(_min.X, _max.Y, 1, 1), projection);
+                _frustumVerts[vertexOffset + 2] = Vector4.Transform(new Vector4(_max, 1, 1), projection);
+                _frustumVerts[vertexOffset + 3] = Vector4.Transform(new Vector4(_max.X, _min.Y, 1, 1), projection);
+                _frustumVerts[vertexOffset + 4] = Vector4.Transform(new Vector4(_min, 1, 1), projection);
 
-                _fustrumVerts[vertexOffset + 11] = Vector4.Transform(new Vector4(_min.X, _max.Y, 1, 1), projection);
-                _fustrumVerts[vertexOffset + 12] = Vector4.Transform(new Vector4(_max, 1, 1), projection);
+                _frustumVerts[vertexOffset + 11] = Vector4.Transform(new Vector4(_min.X, _max.Y, 1, 1), projection);
+                _frustumVerts[vertexOffset + 12] = Vector4.Transform(new Vector4(_max, 1, 1), projection);
 
-                _fustrumVerts[vertexOffset + 15] = Vector4.Transform(new Vector4(_max.X, _min.Y, 1, 1), projection);
+                _frustumVerts[vertexOffset + 15] = Vector4.Transform(new Vector4(_max.X, _min.Y, 1, 1), projection);
                 // scale = -1
-                _fustrumVerts[vertexOffset + 5] = Vector4.Transform(new Vector4(_min, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 6] = Vector4.Transform(new Vector4(_min.X, _max.Y, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 7] = Vector4.Transform(new Vector4(_max, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 8] = Vector4.Transform(new Vector4(_max.X, _min.Y, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 9] = Vector4.Transform(new Vector4(_min.X, _min.Y, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 10] = Vector4.Transform(new Vector4(_min.X, _max.Y, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 13] = Vector4.Transform(new Vector4(_max, -1, 1), projection);
-                _fustrumVerts[vertexOffset + 14] = Vector4.Transform(new Vector4(_max.X, _min.Y, -1, 1), projection);
-                var buffer = _frustrumBuffer.HostBuffer;
+                _frustumVerts[vertexOffset + 5] = Vector4.Transform(new Vector4(_min, -1, 1), projection);
+                _frustumVerts[vertexOffset + 6] = Vector4.Transform(new Vector4(_min.X, _max.Y, -1, 1), projection);
+                _frustumVerts[vertexOffset + 7] = Vector4.Transform(new Vector4(_max, -1, 1), projection);
+                _frustumVerts[vertexOffset + 8] = Vector4.Transform(new Vector4(_max.X, _min.Y, -1, 1), projection);
+                _frustumVerts[vertexOffset + 9] = Vector4.Transform(new Vector4(_min.X, _min.Y, -1, 1), projection);
+                _frustumVerts[vertexOffset + 10] = Vector4.Transform(new Vector4(_min.X, _max.Y, -1, 1), projection);
+                _frustumVerts[vertexOffset + 13] = Vector4.Transform(new Vector4(_max, -1, 1), projection);
+                _frustumVerts[vertexOffset + 14] = Vector4.Transform(new Vector4(_max.X, _min.Y, -1, 1), projection);
+                var buffer = _frustumBuffer.HostBuffer;
                 for (int j = 0; j < 16; j++)
                 {
-                    Vector4 vertex = _fustrumVerts[vertexOffset + j];
+                    Vector4 vertex = _frustumVerts[vertexOffset + j];
                     vertex.X /= vertex.W;
                     vertex.Y /= vertex.W;
                     vertex.Z /= vertex.W;
                     vertex.W = 1.0f;
                     buffer[vertexOffset + j] = vertex.AsVector3();
-                    _fustrumVerts[vertexOffset + j] = vertex;
+                    _frustumVerts[vertexOffset + j] = vertex;
                 }
 
-                matrices[_drawIndex] = fustrum.LTW;
-                colours[_drawIndex] = fustrum.Colour.ToColour();
+                matrices[_drawIndex] = frustum.LTW;
+                colours[_drawIndex] = frustum.Colour.ToColour();
 
                 draws[_drawBufferIndex] = new()
                 {
@@ -328,24 +327,24 @@ namespace VECS
                 _drawBufferIndex++;
                 vertexOffset += 16;
             }
-            GPUBufferExtensions.WriteFromHostDelayed(_frustrumBuffer, Presenter.FrameIndex);
+            GPUBufferExtensions.WriteFromHostDelayed(_frustumBuffer, Presenter.FrameIndex);
             GPUBufferExtensions.WriteFromHostDelayed(_drawBuffer, Presenter.FrameIndex);
             GPUBufferExtensions.WriteFromHostDelayed(_matrices, Presenter.FrameIndex);
             GPUBufferExtensions.WriteFromHostDelayed(_colours, Presenter.FrameIndex);
 
             Presenter.Instance.Renderer.StartForwardRendering(frameInfo, VkAttachmentLoadOp.Load);
 
-            GraphicsDevice.DeviceAPI.vkCmdBindVertexBuffer(frameInfo.CommandBuffer, 0, _frustrumBuffer.ActiveVkBuffer);
+            GraphicsDevice.DeviceAPI.vkCmdBindVertexBuffer(frameInfo.CommandBuffer, 0, _frustumBuffer.ActiveVkBuffer);
             DrawIndirect(frameInfo.CommandBuffer, indirectStartIndex, drawCount);
             Presenter.Instance.Renderer.EndForwardRendering(frameInfo);
         }
 
 
-        private void SetandWriteBuffers()
+        private void SetAndWriteBuffers()
         {
-            if (_lineQueue.Count == 0 && _wireCubes.Count == 0 && _wireSpheres.Count == 0 && _fustrums.Count == 0) return;
+            if (_lineQueue.Count == 0 && _wireCubes.Count == 0 && _wireSpheres.Count == 0 && _frustums.Count == 0) return;
             
-            var drawCount = _wireCubes.Count + _wireSpheres.Count + _lineQueue.Count + _fustrums.Count;
+            var drawCount = _wireCubes.Count + _wireSpheres.Count + _lineQueue.Count + _frustums.Count;
 
             DebugWireFrame.SetDescriptorStorageBufferLengthFromProperty(ShaderProperties.MatricesBufferId, (uint)drawCount);
             DebugWireFrame.SetDescriptorStorageBufferLengthFromProperty(ShaderProperties.ColourBufferId, (uint)drawCount);
@@ -420,41 +419,41 @@ namespace VECS
             Instance._lineQueue.Enqueue(new Line(start, end, colour));
         }
 
-        public static void DrawSphere(Vector3 center, float radius)
+        public static void DrawSphere(Vector3 centre, float radius)
         {
-            DrawSphere(center, radius, Colour.White);
+            DrawSphere(centre, radius, Colour.White);
         }
 
-        public static void DrawSphere(Vector3 center, float radius, Colour colour)
+        public static void DrawSphere(Vector3 centre, float radius, Colour colour)
         {
-            Instance._wireSpheres.Enqueue(new(new(center, radius), colour));
+            Instance._wireSpheres.Enqueue(new(new(centre, radius), colour));
         }
 
-        public static void DrawWireCube(Vector3 center, Vector3 size, Quaternion orientation)
+        public static void DrawWireCube(Vector3 centre, Vector3 size, Quaternion orientation)
         {
-            DrawWireCube(center, size, orientation, Colour.White);
+            DrawWireCube(centre, size, orientation, Colour.White);
         }
 
-        public static void DrawWireCube(Vector3 center, Vector3 size, Quaternion orientation, Colour colour)
+        public static void DrawWireCube(Vector3 centre, Vector3 size, Quaternion orientation, Colour colour)
         {
-            Instance._wireCubes.Enqueue(new DrawCube(center, size, orientation, colour));
+            Instance._wireCubes.Enqueue(new DrawCube(centre, size, orientation, colour));
         }
 
-        public static void DrawFustrum(Matrix4x4 projection, Matrix4x4 ltw, Colour colour)
+        public static void DrawFrustum(Matrix4x4 projection, Matrix4x4 ltw, Colour colour)
         {
-            Instance._fustrums.Enqueue(new(projection,ltw, colour));
+            Instance._frustums.Enqueue(new(projection,ltw, colour));
         }
 
         private readonly struct DrawCube
         {
-            public readonly Vector3 Center;
+            public readonly Vector3 Centre;
             public readonly Vector3 Size;
             public readonly Quaternion Orientation;
             public readonly Colour Colour;
 
-            public DrawCube(Vector3 center, Vector3 size, Quaternion orientation, Colour colour)
+            public DrawCube(Vector3 centre, Vector3 size, Quaternion orientation, Colour colour)
             {
-                Center = center;
+                Centre = centre;
                 Size = size;
                 Orientation = orientation;
                 Colour = colour;
@@ -488,13 +487,13 @@ namespace VECS
             }
         }
 
-        private readonly struct Fustrum
+        private readonly struct Frustum
         {
             public readonly Matrix4x4 Projection;
             public readonly Matrix4x4 LTW;
             public readonly Colour Colour;
 
-            public Fustrum(Matrix4x4 projection, Matrix4x4 ltw, Colour colour)
+            public Frustum(Matrix4x4 projection, Matrix4x4 ltw, Colour colour)
             {
                 Projection = projection;
                 LTW = ltw;

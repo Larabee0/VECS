@@ -23,18 +23,18 @@ namespace VECS
         private bool _disposed;
         public bool IsDisposed => _disposed;
 
-        public unsafe UniformBuffer(uint instanceSize, uint initalInstanceCount, VkBufferUsageFlags usageFlags, DescriptorSetInfo[] descriptorSets)
+        public unsafe UniformBuffer(uint instanceSize, uint initialInstanceCount, VkBufferUsageFlags usageFlags, DescriptorSetInfo[] descriptorSets)
         {
-            _uniformBuffer = new(instanceSize, initalInstanceCount, usageFlags, true);
-            _uniformCount = initalInstanceCount;
-            _uniformAddresses = new void*[initalInstanceCount];
+            _uniformBuffer = new(instanceSize, initialInstanceCount, usageFlags, true);
+            _uniformCount = initialInstanceCount;
+            _uniformAddresses = new void*[initialInstanceCount];
             _setOffsets = new uint[descriptorSets.Length][];
             for (int i = 0; i < descriptorSets.Length; i++)
             {
                 _setOffsets[i] = new uint[descriptorSets[i].SetUniformBufferOffsets.Length];
                 for (int j = 0; j < _setOffsets[i].Length; j++)
                 {
-                    _setOffsets[i][j] = descriptorSets[i].UnifromBufferOffset + descriptorSets[i].SetUniformBufferOffsets[j];
+                    _setOffsets[i][j] = descriptorSets[i].UniformBufferOffset + descriptorSets[i].SetUniformBufferOffsets[j];
                 }
             }
 
@@ -113,7 +113,7 @@ namespace VECS
             var buffer = Buffer;
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
 
@@ -139,7 +139,7 @@ namespace VECS
             var buffer = Buffer;
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
 
@@ -209,7 +209,7 @@ namespace VECS
             var buffer = Buffer;
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
 
@@ -235,7 +235,7 @@ namespace VECS
             var buffer = Buffer;
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
 
@@ -303,7 +303,7 @@ namespace VECS
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
             var hostPtr = (byte*)buffer.HostPtr + (internalOffset + (buffer.UInstanceSize32 * variant));
@@ -367,7 +367,7 @@ namespace VECS
             var internalOffset = InternalUniformBufferOffset(propertyInfo) + propertyOffset;
 
 
-            // internaloffset => offset of descriptor set
+            // internal offset => offset of descriptor set
             // property offset => offset or shader property within set
             // variant offset => variant position
             var hostPtr = (byte*)buffer.HostPtr + (internalOffset + (buffer.UInstanceSize32 * variant));

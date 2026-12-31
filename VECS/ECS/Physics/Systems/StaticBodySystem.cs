@@ -1,8 +1,6 @@
 ﻿using BepuPhysics;
 using BepuPhysics.Collidables;
 using System.Numerics;
-using VECS.ECS;
-using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 
 namespace VECS.ECS.Physics
@@ -48,7 +46,7 @@ namespace VECS.ECS.Physics
                     var shape =
                     World.Simulation.Simulation.Shapes.GetShape<Box>(desc.Value.Shape.Index);
 
-                    DebugDrawer.DrawWireCube(desc.Value.Pose.Position, new(shape.Width,shape.Height,shape.Length), desc.Value.Pose.Orientation, new Vector4(0, 1, 0, 1).ToVkColor());
+                    DebugDrawer.DrawWireCube(desc.Value.Pose.Position, new(shape.Width,shape.Height,shape.Length), desc.Value.Pose.Orientation, new Vector4(0, 1, 0, 1).ToVkColour());
                 });
             }
         }

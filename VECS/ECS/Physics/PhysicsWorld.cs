@@ -2,8 +2,6 @@
 using BepuUtilities;
 using BepuUtilities.Memory;
 using System;
-using System.Numerics;
-using VECS.ECS;
 
 namespace VECS.ECS.Physics
 {
@@ -37,8 +35,8 @@ namespace VECS.ECS.Physics
 
             Simulation = Simulation.Create(
                 BufferPool,
-                new NarrowPhaseCallsbacks(Settings),
-                new PoseIntegratorCallbacks(Settings),
+                new NarrowPhaseCallBacks(Settings),
+                new PoseIntegratorCallBacks(Settings),
                 new SolveDescription(8, 1)
             );
 

@@ -16,16 +16,16 @@ namespace VECS
         public DirectMesh DirectMeshBuffer => _directMeshBuffer;
 
         public DirectSubMeshInfo DirectSubMeshInfo => _directMeshBuffer.SubMeshInfos[_directSubMeshIndex];
-        public SubmeshMeshletData MeshletInfo => _directMeshBuffer.SubMeshMesletInfos[_directSubMeshIndex];
+        public SubMeshMeshletData MeshletInfo => _directMeshBuffer.SubMeshMeshletInfos[_directSubMeshIndex];
         public DirectSubMeshCreateInfo DirectSubMeshCreateInfo => new(VertexCount, IndexCount);
 
         public VECSDrawIndexIndirectCommand IndirectCommand => DirectSubMeshInfo.IndirectDrawCmd;
-        public SubmeshMeshletData MeshletData => DirectMeshBuffer.SubMeshMesletInfos[_directSubMeshIndex];
+        public SubMeshMeshletData MeshletData => DirectMeshBuffer.SubMeshMeshletInfos[_directSubMeshIndex];
         public RenderBounds Bounds => new(_modelBounds, true);
         public VertexAttributeDescription[] AttributeDescriptions => [.. _directMeshBuffer.ConsumedAttributes.Values];
         public Span<Vector3> Vertices => _directMeshBuffer.GetVertexSpan<Vector3>(VertexAttribute.Position, DirectSubMeshInfo.VertexOffset, DirectSubMeshInfo.VertexCount);
 
-        public Span<uint> Indicies => _directMeshBuffer.GetIndexSpan(DirectSubMeshInfo.FirstIndex, DirectSubMeshInfo.IndexCount);
+        public Span<uint> Indices => _directMeshBuffer.GetIndexSpan(DirectSubMeshInfo.FirstIndex, DirectSubMeshInfo.IndexCount);
         public Span<Vector3UInt> Faces => _directMeshBuffer.GetFaceSpan(DirectSubMeshInfo.FirstIndex, DirectSubMeshInfo.IndexCount);
         public Span<Vector3> FaceNormals => _directMeshBuffer.GetFaceNormalsSpan(DirectSubMeshInfo.FirstIndex, DirectSubMeshInfo.IndexCount);
 

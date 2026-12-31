@@ -16,6 +16,5 @@ namespace VECS
         {
             return Math.Max(1, ((uint)threadCount + localSize - 1) / localSize);
         }
-
     }
 }

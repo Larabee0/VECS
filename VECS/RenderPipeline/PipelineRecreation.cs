@@ -1,6 +1,4 @@
-﻿using SDL3;
-using System;
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using VECS.LowLevel;

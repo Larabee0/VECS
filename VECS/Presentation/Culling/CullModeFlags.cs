@@ -6,10 +6,10 @@ namespace VECS
     public enum CullModeFlags : byte
     {
         None = 0,
-        Fustrum = 1,
+        Frustum = 1,
         Distance = 2,
         Depth = 4,
-        All = Fustrum | Distance | Depth
+        All = Frustum | Distance | Depth
     }
 
 }

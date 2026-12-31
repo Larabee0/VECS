@@ -11,9 +11,9 @@ namespace VECS
 {
     public class TetrahedronPointShadows : LightShadowBase
     {
-        public readonly static int TetraHedronPointShadowPropertyId = "tetraPLShadow".GetShaderPropertyId();
-        public readonly static int TetraHedronPLMatsId = "tetraShadowMats".GetShaderPropertyId();
-        public readonly static int TetraHedronPLPlanesId = "tetraShadowPlanes".GetShaderPropertyId();
+        public readonly static int TetrahedronPointShadowPropertyId = "tetraPLShadow".GetShaderPropertyId();
+        public readonly static int TetrahedronPLMatsId = "tetraShadowMats".GetShaderPropertyId();
+        public readonly static int TetrahedronPLPlanesId = "tetraShadowPlanes".GetShaderPropertyId();
 
         private readonly static Matrix4x4 RotationA = Matrix4x4.CreateRotationX(27.36780516f.ToRadians()) * Matrix4x4.CreateRotationY(180f.ToRadians());
 
@@ -86,13 +86,13 @@ namespace VECS
                 false),
             0);
 
-            EngineTextures.AddOrUpdateTexture(TetraHedronPointShadowPropertyId, _shadowDepthTextures);
+            EngineTextures.AddOrUpdateTexture(TetrahedronPointShadowPropertyId, _shadowDepthTextures);
 
             _shadowDepthTextures.First.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.LateFragmentTests);
 
             RenderGraph.AddPass(new("TetrahedronPointShadows", PassType.Render, PassCategory.GlobalMap, [new("TetrahedronShadowAttachment", VkImageLayout.DepthAttachmentOptimal, VkImageLayout.Undefined)], ShadowPass));
 
-            _blit = EnginePipes.Blit.Create("TerahedronDebug");
+            _blit = EnginePipes.Blit.Create("TetrahedronDebug");
             _tile_debug_visualiser = ComputePipeline.GetOrCreate("tile_shadow_debug.comp").Default();
             RenderGraph.AddResource(new
                 (
@@ -156,7 +156,7 @@ namespace VECS
 
         private void DebugPass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
-            Span<Vector4> clippingPlanes = ((SwapChainBuffer<Vector4>)EngineBuffers.TryGetBuffer(TetraHedronPLPlanesId)).HostBuffer;
+            Span<Vector4> clippingPlanes = ((SwapChainBuffer<Vector4>)EngineBuffers.TryGetBuffer(TetrahedronPLPlanesId)).HostBuffer;
 
             Vector3 plPosition = new(-8, 1, 0);
             A_CP_0 = GetClippingPlane(-ALPHA, Up_C_3, Up_C_0, Forward_Face_C, Forward_Face_A);
@@ -224,7 +224,7 @@ namespace VECS
         {
             if (ReassignTextures)
             {
-                AssignShadowTextures(TetraHedronPointShadowPropertyId);
+                AssignShadowTextures(TetrahedronPointShadowPropertyId);
             }
 
             PreShadowPass(frameInfo);
@@ -270,7 +270,7 @@ namespace VECS
 
                 bool draw = CullShadow(commandBuffer, depthBufferInfo, DrawMode.Mesh);
 
-                VkRenderingAttachmentInfo depth = GetAttchmentInfo(tex._imageView, i != 0 ? VkAttachmentLoadOp.Load : VkAttachmentLoadOp.Clear);
+                VkRenderingAttachmentInfo depth = GetAttachmentInfo(tex._imageView, i != 0 ? VkAttachmentLoadOp.Load : VkAttachmentLoadOp.Clear);
                 VkRenderingInfo renderingInfo = GetRenderingInfo(depth, 1, 1, (uint)tex.Width);
 
                 GraphicsDevice.BeginLabelCmd(commandBuffer, $"Depth Mesh Shader Pass {i}");
@@ -285,7 +285,7 @@ namespace VECS
 
         private unsafe void VertexPasses( Texture2D tex, RendererFrameInfo frameInfo, Vector3 plPosition, float farPlane)
         {
-            VkRenderingAttachmentInfo depth = GetAttchmentInfo(tex._imageView, VkAttachmentLoadOp.Clear); ;
+            VkRenderingAttachmentInfo depth = GetAttachmentInfo(tex._imageView, VkAttachmentLoadOp.Clear); ;
 
             VkRenderingInfo renderingInfo = GetRenderingInfo(depth, 1, 1, TEX_RES);
 
@@ -337,10 +337,10 @@ namespace VECS
 
         public override void PreShadowPass(in RendererFrameInfo frameInfo)
         {
-            var mats = EngineBuffers.TryGetBuffer(TetraHedronPLMatsId);
+            var mats = EngineBuffers.TryGetBuffer(TetrahedronPLMatsId);
             mats.SetBuffersDirty(true);
             GPUBufferExtensions.WriteFromHostDelayed(mats, Presenter.FrameIndex);
-            var planes = EngineBuffers.TryGetBuffer(TetraHedronPLPlanesId);
+            var planes = EngineBuffers.TryGetBuffer(TetrahedronPLPlanesId);
             planes.SetBuffersDirty(true);
             GPUBufferExtensions.WriteFromHostDelayed(planes, Presenter.FrameIndex);
         }
@@ -355,7 +355,7 @@ namespace VECS
             Span<Matrix4x4> texture = stackalloc Matrix4x4[4];
             Span<Matrix4x4> projection = stackalloc Matrix4x4[4];
             Span<Matrix4x4> views = stackalloc Matrix4x4[4];
-            Span<Matrix4x4> shadowMatrices = ((SwapChainBuffer<Matrix4x4>)EngineBuffers.TryGetBuffer(TetraHedronPLMatsId)).HostBuffer;
+            Span<Matrix4x4> shadowMatrices = ((SwapChainBuffer<Matrix4x4>)EngineBuffers.TryGetBuffer(TetrahedronPLMatsId)).HostBuffer;
 
             TextureMatrices(texCoords, texSize, texture);
             ProjectionMatrices(farPlane, projection);
@@ -497,12 +497,12 @@ namespace VECS
             return Matrix4x4.CreatePerspective(1f / MathF.Tan(fov.X * 0.5f), 1f / MathF.Tan(fov.Y * 0.5f), 0.1f, farPlane);
         }
 
-        private static Matrix4x4 GetPerspectiveDX9(float farplane, Vector2 fov)
+        private static Matrix4x4 GetPerspectiveDX9(float farPlane, Vector2 fov)
         {
             fov *= TransformExtensions.Deg2Rad;
             float w = 1f / MathF.Tan(fov.X * 0.5f);  // 1/tan(x) == cot(x)
             float h = 1f / MathF.Tan(fov.Y * 0.5f);   // 1/tan(x) == cot(x)
-            float Q = farplane / (farplane - 0.1f);
+            float Q = farPlane / (farPlane - 0.1f);
             Matrix4x4 ret = new();
 
             ret[0, 0] = w;
@@ -544,14 +544,14 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static Vector2 GetAlphaBeta(float farPlane, Vector2 fov, Matrix4x4 undialatedInverseProjA)
+        private static Vector2 GetAlphaBeta(float farPlane, Vector2 fov, Matrix4x4 unDilatedInverseProjA)
         {
-            Matrix4x4.Invert(undialatedInverseProjA, out undialatedInverseProjA);
+            Matrix4x4.Invert(unDilatedInverseProjA, out unDilatedInverseProjA);
             //fov.X = fov.X.ToRadians();
             //fov.Y = fov.Y.ToRadians();
             Span<Vector3> v = stackalloc Vector3[4];
 
-            Span<Vector3> centers =
+            Span<Vector3> centres =
             [
                 new Vector3(-1, 0, -1),
                 new Vector3(1, 0, -1),
@@ -568,8 +568,8 @@ namespace VECS
             ];
             for (int i = 0; i < 4; i++)
             {
-                centers[i] += offsets[i];
-                v[i] = Vector3.Normalize(Vector3.Transform(centers[i], undialatedInverseProjA));
+                centres[i] += offsets[i];
+                v[i] = Vector3.Normalize(Vector3.Transform(centres[i], unDilatedInverseProjA));
             }
             Vector2 dilatedFov = new(MathF.Acos(Vector3.Dot(v[0], v[1])) * (180f / MathF.PI),
                                      MathF.Acos(Vector3.Dot(v[2], v[3])) * (180f / MathF.PI));

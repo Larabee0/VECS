@@ -14,7 +14,7 @@ namespace VECS
     /// 
     /// the global descriptor set is needed for render systems to bind it to their pipelines
     /// 
-    /// The frame descriptor pool is needed for arbitary data to be sent to the shaders by the 
+    /// The frame descriptor pool is needed for arbitrary data to be sent to the shaders by the 
     /// render system pipelines.
     /// 
     /// </summary>

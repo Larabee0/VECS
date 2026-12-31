@@ -1,6 +1,5 @@
 using System.Runtime.InteropServices;
 using VECS.ECS.Presentation;
-using Vortice.Vulkan;
 using VECS.ECS.Transforms;
 
 namespace VECS

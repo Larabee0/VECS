@@ -26,7 +26,7 @@ namespace VECS
         public const bool SHADOW_DEPTH_CULLING = false;
         public const RenderLayer SHADOW_INCLUDE_MASK = RenderLayer.Default | RenderLayer.OnlyShadow | RenderLayer.Transparent;
         public const RenderLayer SHADOW_EXCLUDE_MASK = RenderLayer.NoShadow;
-        public const CullModeFlags SHADOW_CULL_MODE = CullModeFlags.Distance | CullModeFlags.Fustrum;
+        public const CullModeFlags SHADOW_CULL_MODE = CullModeFlags.Distance | CullModeFlags.Frustum;
 
 
         public static VkFormat SHADOW_FORMAT => PreferredFormats.LOW_PRECISION_DEPTH_ONLY;
@@ -84,9 +84,9 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void DrawDepthOnly<T>(VkCommandBuffer commandBuffer, Span<T> pushConstantbuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
+        public static void DrawDepthOnly<T>(VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
         {
-            DrawBlob.Execute(Depth_Only_Queue_Name, commandBuffer, pushConstantbuffer, cullMode, drawMode);
+            DrawBlob.Execute(Depth_Only_Queue_Name, commandBuffer, pushConstantBuffer, cullMode, drawMode);
         }
 
         public abstract bool SetShadowTexture(int i, int resolution);
@@ -145,7 +145,7 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected static unsafe void BeginShadowPass(VkCommandBuffer commandBuffer, VkImageView imageView, uint imageSize, VkAttachmentLoadOp loadOp = VkAttachmentLoadOp.Clear)
         {
-            VkRenderingAttachmentInfo depth = GetAttchmentInfo(imageView, loadOp);
+            VkRenderingAttachmentInfo depth = GetAttachmentInfo(imageView, loadOp);
             VkRenderingInfo renderingInfo = GetRenderingInfo(depth,1,1,imageSize);
             GraphicsDevice.DeviceAPI.vkCmdBeginRendering(commandBuffer, &renderingInfo);
             SetViewPort(commandBuffer, imageSize);
@@ -165,7 +165,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        protected static VkRenderingAttachmentInfo GetAttchmentInfo(VkImageView view, VkAttachmentLoadOp loadOp)
+        protected static VkRenderingAttachmentInfo GetAttachmentInfo(VkImageView view, VkAttachmentLoadOp loadOp)
         {
             return new()
             {

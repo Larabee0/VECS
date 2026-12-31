@@ -14,7 +14,7 @@ namespace System.Numerics
         public float Width;
         public float Height;
 
-        public Vector2 Center
+        public Vector2 Centre
         {
             readonly get => new(X + Width * 0.5f, Y + Height * 0.5f);
             set
@@ -119,14 +119,14 @@ namespace System.Numerics
             Height = source.Height;
         }
 
-        public static Rect MinMaxRect(float xmin, float ymin, float xmax, float ymax)
+        public static Rect MinMaxRect(float xMin, float yMin, float xMax, float yMax)
         {
             return new Rect
             {
-                X = xmin,
-                Y = ymin,
-                Width = xmax - xmin,
-                Height = ymax - ymin
+                X = xMin,
+                Y = yMin,
+                Width = xMax - xMin,
+                Height = yMax - yMin
             };
         }
 

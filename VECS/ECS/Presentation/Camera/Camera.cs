@@ -55,7 +55,7 @@ namespace VECS.ECS.Presentation
         public int DisplayIndex;
 
         public OutputType OutputType;
-        public uint CubemapFace;
+        public uint CubeMapFace;
 
     }
 

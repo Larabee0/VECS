@@ -45,9 +45,9 @@ namespace VECS
         {
             
             bool resort = !CompressQueue.IsEmpty;
-            while (CompressQueue.TryDequeue(out var newCompresse))
+            while (CompressQueue.TryDequeue(out var newCompressee))
             {
-                CompressNext.Add(newCompresse);
+                CompressNext.Add(newCompressee);
             }
 
             if (resort)
@@ -138,18 +138,18 @@ namespace VECS
             return new(metaFile, VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled);
         }
 
-        public static Cubemap GetOrLoadCubemap(string path, VkFormat format)
+        public static CubeMap GetOrLoadCubeMap(string path, VkFormat format)
         {
             var metaFile = LoadOrCompressTexture(path, format, TextureShape.Cube);
 
-            if (metaFile.DstTexture is Cubemap cubemap)
+            if (metaFile.DstTexture is CubeMap cubeMap)
             {
-                return cubemap;
+                return cubeMap;
             }
             return new(metaFile);
         }
 
-        public static Cubemap LoadCubemap(string path, VkFormat format)
+        public static CubeMap LoadCubeMap(string path, VkFormat format)
         {
             var metaFile = LoadOrCompressTexture(path,format, TextureShape.Cube);
             
@@ -187,19 +187,19 @@ namespace VECS
                 {
                     long offset = default;
                     var ptr = (byte*)&offset;
-                    bool endofFile = false;
+                    bool endOfFile = false;
                     for (int j = 0; j < sizeof(long); j++)
                     {
                        var data = fileStream.ReadByte();
                         if(data == -1)
                         {
-                            endofFile = true;
+                            endOfFile = true;
                             break;
                         }
                         ptr[j] = (byte)data;
                     }
 
-                    if (endofFile)
+                    if (endOfFile)
                     {
                         break;
                     }
@@ -372,7 +372,7 @@ namespace VECS
     }
 
     /// <summary>
-    /// This is used to Create Cubemaps, CubemapArrays and Texture2DArrays
+    /// This is used to Create CubeMaps, CubeMapArrays and Texture2DArrays
     /// </summary>
     public class TextureDefintion
     {
@@ -430,11 +430,11 @@ namespace VECS
 
         public TextureDefintion(string name, string[] front, string[] back, string[] left, string[] right, string[] top, string[] bottom)
         {
-            Debug.Assert(front.Length == back.Length,"Array Cubemap back has differnet number of textures to front");
-            Debug.Assert(front.Length == left.Length,"Array Cubemap left has differnet number of textures to front");
-            Debug.Assert(front.Length == right.Length,"Array Cubemap right has differnet number of textures to front");
-            Debug.Assert(front.Length == top.Length,"Array Cubemap up has differnet number of textures to front");
-            Debug.Assert(front.Length == bottom.Length,"Array Cubemap down has differnet number of textures to front");
+            Debug.Assert(front.Length == back.Length, "Array CubeMap back has different number of textures to front");
+            Debug.Assert(front.Length == left.Length, "Array CubeMap left has different number of textures to front");
+            Debug.Assert(front.Length == right.Length, "Array CubeMap right has different number of textures to front");
+            Debug.Assert(front.Length == top.Length, "Array CubeMap up has different number of textures to front");
+            Debug.Assert(front.Length == bottom.Length, "Array CubeMap down has different number of textures to front");
 
 
             Type = TextureShape.CubeArray;
@@ -497,11 +497,11 @@ namespace VECS
 
             if (Type == TextureShape.Cube)
             {
-                return new Cubemap(MetaFile);
+                return new CubeMap(MetaFile);
             }
             else if (Type == TextureShape.CubeArray)
             {
-                return new CubemapArray(Name, MetaFile);
+                return new CubeMapArray(Name, MetaFile);
             }
             else if(Type == TextureShape.TwoDArray)
             {
@@ -526,11 +526,11 @@ namespace VECS
                 for (int j = 0; j < Files[i].Length; j++)
                 {
 
-                    string filepath = Path.Combine(Asset.AssetsPath, Files[i][j]);
-                    Debug.Assert(File.Exists(filepath), "Src file not found");
-                    filepath = Path.Combine(Asset.AssetsPath, $"{Files[i][j]}.meta");
-                    Debug.Assert(File.Exists(filepath), "Src meta file not found");
-                    metaFiles[i][j] = (TextureMetaFile)AssetMetaFile.LoadMetaFileAsDeclaredType(filepath);
+                    string filePath = Path.Combine(Asset.AssetsPath, Files[i][j]);
+                    Debug.Assert(File.Exists(filePath), "Src file not found");
+                    filePath = Path.Combine(Asset.AssetsPath, $"{Files[i][j]}.meta");
+                    Debug.Assert(File.Exists(filePath), "Src meta file not found");
+                    metaFiles[i][j] = (TextureMetaFile)AssetMetaFile.LoadMetaFileAsDeclaredType(filePath);
                     metaFiles[i][j].SrcFileName = Path.Combine(Asset.AssetsPath, Files[i][j]);
                 }
             }
@@ -543,8 +543,8 @@ namespace VECS
                 for (int j = 0; j < metaFiles[i].Length; j++)
                 {
                     var metaFile = metaFiles[i][j];
-                    Debug.Assert(metaFile.Width == width, "Texture has mismatched dimention");
-                    Debug.Assert(metaFile.Height == height, "Texture has mismatched dimention");
+                    Debug.Assert(metaFile.Width == width, "Texture has mismatched dimension");
+                    Debug.Assert(metaFile.Height == height, "Texture has mismatched dimension");
                 }
             }
             BcEncoder encoder = new();

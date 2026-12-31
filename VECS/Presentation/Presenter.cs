@@ -57,18 +57,18 @@ namespace VECS
         private static ulong _framesSinceSwapChainRecreation = 0;
 
         public static VkFormat MainColourFormat => Instance._renderer.MainColourFormat;
-        public static VkFormat PostProcessingcolourFormat => Instance._renderer.PostProcessingColourFormat;
+        public static VkFormat PostProcessingColourFormat => Instance._renderer.PostProcessingColourFormat;
         public static VkFormat DepthFormat => Instance._renderer.DepthFormat;
         public static VkFormat StencilFormat => Instance._renderer.StencilFormat;
 
-        private static Dictionary<int, Texture> _outputTextures = [];
-        private static Dictionary<int, bool> _outputWrittenThisFrame = [];
-        private static HashSet<int> _outputTexturesWithMipMaps = [];
+        private static readonly Dictionary<int, Texture> _outputTextures = [];
+        private static readonly Dictionary<int, bool> _outputWrittenThisFrame = [];
+        private static readonly HashSet<int> _outputTexturesWithMipMaps = [];
 
         internal Action PostPresentationUpdate;
         internal Action<int> PreGraphicsPipe;
         internal static Action OnSwapChainRecreation;
-        internal static Action<RendererFrameInfo> RenderCallback;
+        internal static Action<RendererFrameInfo> RenderCallBack;
         public static ulong FrameCount => _frameCount;
 
         public Entity FrameInfoEntity;
@@ -108,7 +108,7 @@ namespace VECS
             PipelineRecreation.Reset();
             RenderGraph.AddResource(new
                 (
-                    "Display_0_Ouput_Tex",
+                    "Display_0_Output_Tex",
                     VkFormat.R8G8B8A8Unorm,
                     0,
                     VkImageUsageFlags.Storage | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.TransferDst,
@@ -138,7 +138,7 @@ namespace VECS
                 _renderer.PostCreate();
                 _imgui = new(SDL3WindowManager.MainWindow);
                 EnginePipes.Load();
-                SwapChain.GraphicsCallback += GraphicsPipe;
+                SwapChain.GraphicsCallBack += GraphicsPipe;
             }
             else
             {
@@ -172,12 +172,12 @@ namespace VECS
             SwapChain.StartTimelineWorkers();
             OnSwapChainRecreation?.Invoke();
             Console.WriteLine(SwapChain.ExtentAspectRatio);
-            InteralSwapChainRecreate();
+            InternalSwapChainRecreate();
         }
 
-        private static void InteralSwapChainRecreate()
+        private static void InternalSwapChainRecreate()
         {
-            var display0Target = RenderGraph.GetResource("Display_0_Ouput_Tex");
+            var display0Target = RenderGraph.GetResource("Display_0_Output_Tex");
             AddOrUpdateOutputTexture(Display0Src, display0Target.Target.First);
         }
 
@@ -195,13 +195,13 @@ namespace VECS
         }
 
         /// <summary>
-        /// Callled before the first frame by <see cref="Application.Start"/>
+        /// Called before the first frame by <see cref="Application.Start"/>
         /// 
         /// Configures the global descriptors.
         /// 
         /// Sets the FrameInfo entity, which contains the screen aspect ratio
-        /// This is required by <see cref="CameraSystem"/> for a persective camera.
-        /// That data is only accessible from the swapchain class, so that entity is owned and updated by this class.
+        /// This is required by <see cref="CameraSystem"/> for a perspective camera.
+        /// That data is only accessible from the SwapChain class, so that entity is owned and updated by this class.
         /// </summary>
         public void Start()
         {
@@ -242,7 +242,7 @@ namespace VECS
             };
         }
 
-        private static RendererFrameInfo CreateRendererFrameInfo(float deltaTime, int targetCamera, VkCommandBuffer mainCommandBuffer, LightingInfo lightingInfo, float nearPlane, Matrix4x4 projectionMatrix, Matrix4x4 viewMatrix, CullModeFlags cullMode = CullModeFlags.Fustrum | CullModeFlags.Distance)
+        private static RendererFrameInfo CreateRendererFrameInfo(float deltaTime, int targetCamera, VkCommandBuffer mainCommandBuffer, LightingInfo lightingInfo, float nearPlane, Matrix4x4 projectionMatrix, Matrix4x4 viewMatrix, CullModeFlags cullMode = CullModeFlags.Frustum | CullModeFlags.Distance)
         {
             CullData cullData = new(RenderLayer.All, RenderLayer.OnlyShadow, cullMode, Vector4.Zero,nearPlane, projectionMatrix, viewMatrix)
             {
@@ -345,7 +345,7 @@ namespace VECS
                             outputRT = AssetDataBase<Texture2D>.GetHashed(cameraOutputOverride.TargetTexture);
                             break;
                         case OutputType.TexCube:
-                            outputRT = AssetDataBase<Cubemap>.GetHashed(cameraOutputOverride.TargetTexture);
+                            outputRT = AssetDataBase<CubeMap>.GetHashed(cameraOutputOverride.TargetTexture);
                             break;
                     }
 
@@ -422,7 +422,7 @@ namespace VECS
                 SwapChain.RecreateSwapChain = true;
             }
             ShaderCompiler.PlaybackRecompileCmds();
-            // acquire swapchain image
+            // acquire swap chain image
             _isFrameStarted = BeginFrame();
             if (_isFrameStarted)
             {
@@ -434,8 +434,8 @@ namespace VECS
                 ShaderPipelineLayout.PlayBackDisposalCmds();
                 ShaderModule.PlayBackDisposalCmds();
 
-                GPUBufferExtensions.PlayerbackDisposeCmds();
-                TextureExtensions.PlayerbackDisposeCmds();
+                GPUBufferExtensions.PlaybackDisposeCmds();
+                TextureExtensions.PlayBackDisposeCmds();
                 // wait for workers to submit
 
                 _frameToWaitOn = SwapChain.NextFrame;
@@ -500,13 +500,13 @@ namespace VECS
 #else
 
             commandBuffer = GraphicsDevice.GetPrimaryCommandBuffer();
-            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Render_Callback_FixedMap_Cmd_Buffer");
+            GraphicsDevice.SetObjectName(VkObjectType.CommandBuffer, commandBuffer.Handle, "Render_CallBack_FixedMap_Cmd_Buffer");
             GraphicsDevice.BeginPrimaryCommandBuffer(commandBuffer);
 #endif
             RendererFrameInfo mainCameraFrameInfo = CreateRendererFrameInfoForCamera(deltaTime, mainCamera.CameraIndex, commandBuffer, mainCamera, lightingInfo);
             var mainCameraInfo = GetCameraInfo(World.DefaultWorld.EntityManager, mainCameraEntity);
             mainCameraFrameInfo = new(mainCameraFrameInfo, mainCameraInfo);
-            RenderCallback?.Invoke(mainCameraFrameInfo);
+            RenderCallBack?.Invoke(mainCameraFrameInfo);
 #if PARALLEL_GLOBAL_MAPS
             nextSemaphoreWait += RenderGraph.ExecuteParallel(mainCameraFrameInfo, nextSemaphoreWait, out Task fixedMapWaiter, PassCategory.GlobalMap);
             GraphicsPipeWaiters.Enqueue(fixedMapWaiter);
@@ -522,7 +522,7 @@ namespace VECS
             }
 #else
             GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
-            AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Render Callback Cmds");
+            AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Render CallBack Cmds");
             nextSemaphoreWait++;
 #endif
 
@@ -563,7 +563,7 @@ namespace VECS
                     GraphicsDevice.EndLabelCmd(commandBuffer);
                 }
                 GraphicsDevice.DeviceAPI.vkEndCommandBuffer(commandBuffer);
-                AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Pre-Main Camrea Cmds");
+                AdvancedSubmission.EnqueueGraphicsQueue(commandBuffer, SemaphoreValue, nextSemaphoreWait, nextSemaphoreWait+1, "Pre-Main Camera Cmds");
                 nextSemaphoreWait++;
             }
 
@@ -589,7 +589,7 @@ namespace VECS
             bool drewIMGUI = _imgui.Draw(imguiFrameInfo);
             if (drewIMGUI)
             {
-                _imgui.OverlayToActiveTarget(imguiFrameInfo, RenderGraph.GetResource("Display_0_Ouput_Tex"));
+                _imgui.OverlayToActiveTarget(imguiFrameInfo, RenderGraph.GetResource("Display_0_Output_Tex"));
             }
             if (HasMipmapsToUpdate())
             {
@@ -597,7 +597,7 @@ namespace VECS
                 OutputMipmapGen(commandBuffer);
                 GraphicsDevice.EndLabelCmd(commandBuffer);
             }
-            // output textures must be in transfer src for swapchain present.
+            // output textures must be in transfer src for swap chain present.
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Set Outputs TransferSrc");
             _outputTextures[Display0Src].SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferSrcOptimal);
             GraphicsDevice.EndLabelCmd(commandBuffer);
@@ -648,7 +648,7 @@ namespace VECS
                     _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height), VkImageAspectFlags.Color);
                     break;
                 case OutputType.TexCube:
-                    _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height), cameraOutput.CameraInfo.CubemapFace, VkImageAspectFlags.Color);
+                    _renderer.BlitFromMainColour(commandBuffer, new(0, 0, (uint)image.Width, (uint)image.Height), image._vkImage, new(0, 0, (uint)image.Width, (uint)image.Height), cameraOutput.CameraInfo.CubeMapFace, VkImageAspectFlags.Color);
                     break;
             }
 
@@ -669,11 +669,11 @@ namespace VECS
 
         }
 
-        public unsafe void CopyFromOutputToSwapChainFull(VkCommandBuffer commandBuffer,int outputId, int swapchainIndex, int imageIndex)
+        public unsafe void CopyFromOutputToSwapChainFull(VkCommandBuffer commandBuffer,int outputId, int swapChainIndex, int imageIndex)
         {
-            if (swapchainIndex >= SwapChain.SwapChainsForPresent.Length)
+            if (swapChainIndex >= SwapChain.SwapChainsForPresent.Length)
             {
-                Debug.Assert(false, $"Swapchain '{imageIndex}' out of range '{SwapChain.SwapChainsForPresent.Length}'");
+                Debug.Assert(false, $"Swap chain '{imageIndex}' out of range '{SwapChain.SwapChainsForPresent.Length}'");
                 return;
             }
 
@@ -685,7 +685,7 @@ namespace VECS
             // we assume any display src texture will be TransferSrcOptimal
             //image.SetImageLayoutAuto(commandBuffer, VkImageLayout.TransferSrcOptimal);
             var blitCmd = image.GetBlitCmd((int)SwapChain.SwapChainExtent.width, (int)SwapChain.SwapChainExtent.height, VkImageAspectFlags.Color);
-            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, blitCmd, image._vkImage, VkImageLayout.TransferSrcOptimal, SwapChain.SwapChainsForPresent[swapchainIndex].SwapChainImages[imageIndex], VkImageLayout.TransferDstOptimal);
+            TextureExtensions.BlitGeneric(commandBuffer, VkFilter.Linear, blitCmd, image._vkImage, VkImageLayout.TransferSrcOptimal, SwapChain.SwapChainsForPresent[swapChainIndex].SwapChainImages[imageIndex], VkImageLayout.TransferDstOptimal);
 
         }
 
@@ -712,7 +712,7 @@ namespace VECS
         {
             GC.SuppressFinalize(this);
 
-            SwapChain.GraphicsCallback -= GraphicsPipe;
+            SwapChain.GraphicsCallBack -= GraphicsPipe;
             PipelineRecreation.Reset(true);
             DrawBlob.CleanUp();
             EngineBuffers.CleanUp();

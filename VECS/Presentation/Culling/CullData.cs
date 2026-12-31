@@ -2,8 +2,6 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.InteropServices;
-#if DEBUG
-#endif
 
 namespace VECS
 {
@@ -82,7 +80,7 @@ namespace VECS
             DrawCount = 0;
             IncludeMask = includeMask;
             ExcludeMask = excludeMask;
-            CullShape = CullShape.Fustrum;
+            CullShape = CullShape.Frustum;
             View = view;
         }
 
@@ -99,7 +97,7 @@ namespace VECS
             DrawCount = 0;
             IncludeMask = includeMask;
             ExcludeMask = excludeMask;
-            CullShape = CullShape.Fustrum;
+            CullShape = CullShape.Frustum;
             View = Matrix4x4.Identity;
         }
 
@@ -158,7 +156,7 @@ namespace VECS
             DrawCount = 0;
             IncludeMask = includeMask;
             ExcludeMask = excludeMask;
-            CullShape = CullShape.Fustrum;
+            CullShape = CullShape.Frustum;
             ProjectionSelect = projectionSelect;
             ProjectionOffset = projectionOffset;
             LayerCount = 6;
@@ -187,7 +185,7 @@ namespace VECS
             ProjectionSelect = projectionSelect;
             ProjectionOffset = projectionOffset;
             LayerCount = layerCount;
-            CullShape = CullShape.Fustrum;
+            CullShape = CullShape.Frustum;
 
         }
     }

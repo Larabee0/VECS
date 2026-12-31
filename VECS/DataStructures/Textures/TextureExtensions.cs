@@ -80,22 +80,22 @@ namespace VECS
         {
             public readonly VkImage Image;
             public readonly VmaAllocation Allocation;
-            public readonly VkImageView Imageview;
+            public readonly VkImageView ImageView;
             public readonly VkSampler Sampler;
 
             public int frameIndex;
             private bool Disposed;
 
 #if DEBUG
-            private StackTrace stackTrace;
+            private readonly StackTrace stackTrace;
             private string StackTrack => stackTrace.ToString();
 #endif
 
-            public DisposeTextureCmd(VkImage image, VmaAllocation allocation, VkImageView imageview, VkSampler sampler)
+            public DisposeTextureCmd(VkImage image, VmaAllocation allocation, VkImageView imageView, VkSampler sampler)
             {
                 Image = image;
                 Allocation = allocation;
-                Imageview = imageview;
+                ImageView = imageView;
                 Sampler = sampler;
 #if DEBUG
                 stackTrace = new StackTrace();
@@ -109,9 +109,9 @@ namespace VECS
                 {
                     GraphicsDevice.DeviceAPI.vkDestroySampler(cmd.Sampler);
                 }
-                if (cmd.Imageview != VkImage.Null)
+                if (cmd.ImageView != VkImage.Null)
                 {
-                    GraphicsDevice.DeviceAPI.vkDestroyImageView(cmd.Imageview);
+                    GraphicsDevice.DeviceAPI.vkDestroyImageView(cmd.ImageView);
                 }
                 if (cmd.Image != VkImage.Null && cmd.Allocation != VmaAllocation.Null)
                 {
@@ -178,7 +178,7 @@ namespace VECS
         }
 
 
-        public static unsafe void PlayerbackDisposeCmds()
+        public static void PlayBackDisposeCmds()
         {
             for (int i = _disposalList.Count - 1; i >= 0; i--)
             {
@@ -235,9 +235,9 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static uint CalculateMipMapLevels(Vector2UInt dimentions)
+        public static uint CalculateMipMapLevels(Vector2UInt dimensions)
         {
-            return CalculateMipMapLevels(dimentions.X, dimentions.Y);
+            return CalculateMipMapLevels(dimensions.X, dimensions.Y);
         }
         #region Image, View & Sampler Creation
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -316,11 +316,11 @@ namespace VECS
             {
                 return "TEX3D";
             }
-            else if (texture is Cubemap)
+            else if (texture is CubeMap)
             {
                 return "CUBE";
             }
-            else if (texture is CubemapArray)
+            else if (texture is CubeMapArray)
             {
                 return "CUBE_ARRAY";
             }
@@ -360,16 +360,16 @@ namespace VECS
         public static VkImageLayout SetImageLayoutAndAspectFromUsage(this Texture texture)
         {
             var layout = VkImageLayout.Undefined;
-            if (texture._useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (texture._usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 texture._aspectFlags = VkImageAspectFlags.Color;
             }
-            if (texture._useageFlags.HasFlag(VkImageUsageFlags.ColorAttachment))
+            if (texture._usageFlags.HasFlag(VkImageUsageFlags.ColorAttachment))
             {
                 texture._aspectFlags = VkImageAspectFlags.Color;
                 layout = VkImageLayout.ColorAttachmentOptimal;
             }
-            if (texture._useageFlags.HasFlag(VkImageUsageFlags.DepthStencilAttachment))
+            if (texture._usageFlags.HasFlag(VkImageUsageFlags.DepthStencilAttachment))
             {
                 if (texture.Format == VkFormat.S8Uint)
                 {
@@ -512,7 +512,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void CopyFrombufferNow(this Texture texture, GPUBuffer buffer)
+        internal static void CopyFromBufferNow(this Texture texture, GPUBuffer buffer)
         {
             var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
             bool hintRegenerateMipMaps = CopyFromBuffer(texture, cmd.CommandBuffer, buffer);
@@ -607,7 +607,7 @@ namespace VECS
 
             uint baseImageSize = texture.ImageExtent.width * texture.ImageExtent.height * formatSize;
 
-            if(texture is Cubemap cubemap)
+            if(texture is CubeMap cubeMap)
             {
                 uint copyCount = texture.MipMapCount * 6;
                 bool copyingMipMaps = false;
@@ -1083,7 +1083,7 @@ namespace VECS
                 texture.SetImageLayout(cmd, VkImageLayout.TransferSrcOptimal, subresourceRange, VkPipelineStageFlags2.Transfer, VkPipelineStageFlags2.Transfer);
             }
 
-            GenerateMipMapsTextureArrayCubemap(cmd, texture._vkImage, texture.ImageExtent.depth, 0, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
+            GenerateMipMapsTextureArrayCubeMap(cmd, texture._vkImage, texture.ImageExtent.depth, 0, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
 
             texture._imageLayout = VkImageLayout.TransferSrcOptimal;
 
@@ -1098,7 +1098,7 @@ namespace VECS
             }
         }
 
-        public static unsafe void GenerateMipMaps(this Cubemap texture, VkCommandBuffer cmd)
+        public static unsafe void GenerateMipMaps(this CubeMap texture, VkCommandBuffer cmd)
         {
             var subresourceRange = texture.GetSubresourceRange();
             var imageLayout = texture.ImageLayout;
@@ -1112,7 +1112,7 @@ namespace VECS
                 texture.SetImageLayout(cmd, VkImageLayout.TransferSrcOptimal, subresourceRange, VkPipelineStageFlags2.Transfer, VkPipelineStageFlags2.Transfer);
             }
 
-            GenerateMipMapsTextureArrayCubemap(cmd, texture._vkImage, 6,0, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
+            GenerateMipMapsTextureArrayCubeMap(cmd, texture._vkImage, 6,0, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
             
 
             texture._imageLayout = VkImageLayout.TransferSrcOptimal;
@@ -1127,7 +1127,7 @@ namespace VECS
             }
         }
 
-        public static unsafe void GenerateMipMaps(this CubemapArray texture, VkCommandBuffer cmd)
+        public static unsafe void GenerateMipMaps(this CubeMapArray texture, VkCommandBuffer cmd)
         {
             var subresourceRange = texture.GetSubresourceRange();
             var imageLayout = texture.ImageLayout;
@@ -1135,7 +1135,7 @@ namespace VECS
 
             for (uint i = 0; i < texture.ImageExtent.depth; i++)
             {
-                GenerateMipMapsTextureArrayCubemap(cmd, texture._vkImage, 6, i * 6, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
+                GenerateMipMapsTextureArrayCubeMap(cmd, texture._vkImage, 6, i * 6, texture.MipMapCount, texture.ImageExtent, texture._aspectFlags);
             }
             
             
@@ -1148,7 +1148,7 @@ namespace VECS
             }
         }
 
-        private unsafe static void GenerateMipMapsTextureArrayCubemap(VkCommandBuffer cmd, VkImage image, uint arrayLayers, uint layerOffset, uint mipMapCount, VkExtent3D exetents, VkImageAspectFlags aspectMask)
+        private static void GenerateMipMapsTextureArrayCubeMap(VkCommandBuffer cmd, VkImage image, uint arrayLayers, uint layerOffset, uint mipMapCount, VkExtent3D extents, VkImageAspectFlags aspectMask)
         {
             uint queueFamily = GraphicsDevice.PhysicalQueueFamilies.graphicsFamily;
             for (uint d = 0; d < arrayLayers; d++)
@@ -1173,12 +1173,12 @@ namespace VECS
                         }
                     };
 
-                    imageBlit.srcOffsets[1].x = (int)(exetents.width >> (int)(i - 1));
-                    imageBlit.srcOffsets[1].y = (int)(exetents.height >> (int)(i - 1));
+                    imageBlit.srcOffsets[1].x = (int)(extents.width >> (int)(i - 1));
+                    imageBlit.srcOffsets[1].y = (int)(extents.height >> (int)(i - 1));
                     imageBlit.srcOffsets[1].z = 1;
 
-                    imageBlit.dstOffsets[1].x = (int)(exetents.width >> (int)i);
-                    imageBlit.dstOffsets[1].y = (int)(exetents.height >> (int)i);
+                    imageBlit.dstOffsets[1].x = (int)(extents.width >> (int)i);
+                    imageBlit.dstOffsets[1].y = (int)(extents.height >> (int)i);
                     imageBlit.dstOffsets[1].z = 1;
 
                     VkImageSubresourceRange mipSubRange = new(

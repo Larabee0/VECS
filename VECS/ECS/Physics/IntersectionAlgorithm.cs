@@ -6,7 +6,7 @@ using System.Threading;
 
 namespace VECS.ECS.Physics
 {
-    unsafe class IntersectionAlgorithm
+    internal class IntersectionAlgorithm
     {
         public string Name;
         public int IntersectionCount;

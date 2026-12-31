@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Text;
-using VECS.LowLevel;
 using Vortice.SPIRV.Reflect;
 using Vortice.Vulkan;
 

@@ -127,7 +127,7 @@ namespace VECS
                     AssetDataBase<Texture2D>.Remove(_bloomMipDown[i]);
                     _bloomMipDown[i].Dispose();
                 }
-                // bloom final up is at index 0 already disposed through reinitilise.
+                // bloom final up is at index 0 already disposed through reinitialise.
                 for (int i = 1; i < _bloomMipUp.Length; i++)
                 {
                     AssetDataBase<Texture2D>.Remove(_bloomMipUp[i]);
@@ -168,7 +168,7 @@ namespace VECS
             SetUberPostVariant(windowExtents);
 
             SetBloomDownSampleVariants();
-            SetBloomUpsamplerVariants();
+            SetBloomUpSamplerVariants();
         }
 
         public void PrePresent()
@@ -195,7 +195,7 @@ namespace VECS
             }
         }
 
-        private void SetBloomUpsamplerVariants()
+        private void SetBloomUpSamplerVariants()
         {
             ComputeVariant[] upSampleVariants = new ComputeVariant[_bloomMipDown.Length-1];
 

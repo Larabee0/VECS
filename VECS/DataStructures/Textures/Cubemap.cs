@@ -6,16 +6,16 @@ using Vortice.Vulkan;
 
 namespace VECS
 {
-    public class Cubemap : Texture
+    public class CubeMap : Texture
     {
         public readonly VkImageView[] FaceImageViews = new VkImageView[6];
 
-        public Cubemap(string name,int w, VkFormat format, VkSamplerAddressMode wrapMode = VkSamplerAddressMode.ClampToEdge, VkImageUsageFlags _usageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, bool generateMipMaps = true)
+        public CubeMap(string name,int w, VkFormat format, VkSamplerAddressMode wrapMode = VkSamplerAddressMode.ClampToEdge, VkImageUsageFlags _usageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, bool generateMipMaps = true)
         {
             AssetName = name;
             _imageFormat = format;
             _imageExtent = new(w, w, 1);
-            _useageFlags = _usageFlags;
+            base._usageFlags = _usageFlags;
 
             _imageImageViewType = VkImageViewType.ImageCube;
             WrapModeU = wrapMode;
@@ -35,17 +35,17 @@ namespace VECS
             this.CreateImageView(GetImageViewCreateInfo());
             CreateFaceImageViews();
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (base._usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
 
             UpdateDescriptor();
 
-            AssetDataBase<Cubemap>.Add(this);
+            AssetDataBase<CubeMap>.Add(this);
         }
 
-        public Cubemap(TextureMetaFile metaFile)
+        public CubeMap(TextureMetaFile metaFile)
         {
             MetaFile = metaFile;
             AssetName = Path.GetFileNameWithoutExtension(metaFile.SrcFileName);
@@ -64,14 +64,14 @@ namespace VECS
 
             Reload();
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
 
             UpdateDescriptor();
 
-            AssetDataBase<Cubemap>.Add(this);
+            AssetDataBase<CubeMap>.Add(this);
         }
 
         public override VkImageCreateInfo GetImageCreateInfo()

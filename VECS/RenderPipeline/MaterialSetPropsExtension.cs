@@ -240,29 +240,29 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetCubeMap(this Material material, int propertyId, Cubemap cubemap)
+        public static void SetCubeMap(this Material material, int propertyId, CubeMap cubeMap)
         {
             if (material.LookUpProperty(propertyId, out var propertyInfo))
             {
-                material.SetTexture(propertyInfo, cubemap);
+                material.SetTexture(propertyInfo, cubeMap);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetCubeMapArray(this Material material, int propertyId, CubemapArray cubemap)
+        public static void SetCubeMapArray(this Material material, int propertyId, CubeMapArray cubeMap)
         {
             if (material.LookUpProperty(propertyId, out var propertyInfo))
             {
-                material.SetTexture(propertyInfo, cubemap);
+                material.SetTexture(propertyInfo, cubeMap);
             }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetCubeMap(this Material material, int propertyId, BindingArrayTexture cubemaps)
+        public static void SetCubeMap(this Material material, int propertyId, BindingArrayTexture cubeMaps)
         {
             if (material.LookUpProperty(propertyId, out var propertyInfo))
             {
-                material.SetTexture(propertyInfo, cubemaps);
+                material.SetTexture(propertyInfo, cubeMaps);
             }
         }
     }

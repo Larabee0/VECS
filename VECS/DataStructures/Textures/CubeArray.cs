@@ -5,17 +5,17 @@ using Vortice.Vulkan;
 
 namespace VECS
 {
-    public class CubemapArray : Texture
+    public class CubeMapArray : Texture
     {
         public VkImageView[][] FaceImageViews;
 
-        public CubemapArray(string name, int w, int arrayLayers, VkFormat format, VkSamplerAddressMode wrapMode = VkSamplerAddressMode.ClampToEdge, VkImageUsageFlags _usageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, bool generateMipMaps = true)
+        public CubeMapArray(string name, int w, int arrayLayers, VkFormat format, VkSamplerAddressMode wrapMode = VkSamplerAddressMode.ClampToEdge, VkImageUsageFlags _usageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.Sampled, bool generateMipMaps = true)
         {
-            Debug.Assert(arrayLayers > 1, "Cannot create Cubemap array with 1 element!");
+            Debug.Assert(arrayLayers > 1, "Cannot create CubeMap array with 1 element!");
             AssetName = name;
             _imageFormat = format;
             _imageExtent = new(w, w, arrayLayers);
-            _useageFlags = _usageFlags;
+            base._usageFlags = _usageFlags;
 
             FaceImageViews = new VkImageView[arrayLayers][];
 
@@ -42,17 +42,17 @@ namespace VECS
             this.CreateImageView(GetImageViewCreateInfo());
             CreateFaceImageViews();
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (base._usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
 
             UpdateDescriptor();
 
-            AssetDataBase<CubemapArray>.Add(this);
+            AssetDataBase<CubeMapArray>.Add(this);
         }
 
-        public CubemapArray(string name, TextureMetaFile metaFile)
+        public CubeMapArray(string name, TextureMetaFile metaFile)
         {
             MetaFile = metaFile;
             AssetName = name;
@@ -72,14 +72,14 @@ namespace VECS
             FaceImageViews[0] = new VkImageView[6];
             Reload();
 
-            if (_useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (_usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 this.CreateSampler();
             }
 
             UpdateDescriptor();
 
-            AssetDataBase<CubemapArray>.Add(this);
+            AssetDataBase<CubeMapArray>.Add(this);
         }
 
         public override VkImageCreateInfo GetImageCreateInfo()

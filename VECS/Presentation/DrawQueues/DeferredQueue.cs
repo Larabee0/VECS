@@ -16,7 +16,7 @@ namespace VECS
 
         private void OnMaterialAdded(Material newMaterial)
         {
-            if (newMaterial.Pipeline.PipelineType != PipelineType.Deferred) return;
+            if (newMaterial.Pipeline.PipelineType != GrahicsPipelineType.Deferred) return;
             DeferredMats.Add(newMaterial.CombinedHash);
         }
 

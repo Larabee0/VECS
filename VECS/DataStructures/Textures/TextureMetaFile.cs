@@ -84,13 +84,13 @@ namespace VECS
             }
         }
 
-        public TextureMetaFile(TextureDefintion defintion)
+        public TextureMetaFile(TextureDefintion definition)
         {
             GUID = Guid.NewGuid();
             Version = 0;
             Type = typeof(TextureMetaFile).FullName;
-            TextureShape = defintion.Type;
-            SrcFileName = defintion.KtxFileName;
+            TextureShape = definition.Type;
+            SrcFileName = definition.KtxFileName;
             FlipVertical = false;
             FlipHorizontal = false;
             TextureType = TextureType.Default;

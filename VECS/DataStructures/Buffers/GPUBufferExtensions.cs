@@ -212,7 +212,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Unmap(this GPUBuffer buffer)
+        public static void UnMap(this GPUBuffer buffer)
         {
             if (buffer.VkBufferSize == 0) return;
             Vma.vmaUnmapMemory(GraphicsDevice.VmaAllocator, buffer._allocation);
@@ -331,7 +331,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static bool TryDellocateHostBuffer(this GPUBuffer buffer, bool write = true)
+        public unsafe static bool TryDeallocateHostBuffer(this GPUBuffer buffer, bool write = true)
         {
             if (buffer._hostPtr == null)
             {
@@ -362,7 +362,7 @@ namespace VECS
                     memOffset += offset;
                     Buffer.MemoryCopy(data, memOffset, (uint)size, (uint)size);
                 }
-                Unmap(buffer);
+                UnMap(buffer);
                 Flush(buffer, size, offset);
             }
             else
@@ -399,7 +399,7 @@ namespace VECS
                     memOffset += offset;
                     Buffer.MemoryCopy(memOffset, readout, (uint)size, (uint)size);
                 }
-                Unmap(buffer);
+                UnMap(buffer);
             }
             else
             {
@@ -490,7 +490,7 @@ namespace VECS
                 throw new InvalidOperationException("Cannot write host buffer to GPU as it is null");
             }
 
-            if (buffer._diryBuffers[index])
+            if (buffer._dirtyBuffers[index])
             {
                 if (buffer.UsedInstanceCount == buffer.UInstanceCount)
                 {
@@ -500,7 +500,7 @@ namespace VECS
                 {
                     buffer[index].WriteToBuffer(buffer._hostPtr, buffer.UsedInstanceCount * buffer.UInstanceSize32);
                 }
-                buffer._diryBuffers[index] = false;
+                buffer._dirtyBuffers[index] = false;
             }
         }
 
@@ -514,7 +514,7 @@ namespace VECS
             }
             buffer[index].ReadFromBuffer(buffer._hostPtr);
             buffer.SetBuffersDirty(true);
-            buffer._diryBuffers[index] = false;
+            buffer._dirtyBuffers[index] = false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -671,7 +671,7 @@ namespace VECS
             _disposalQueue.Enqueue(new(gpuBuffer, (int)Presenter.FrameCount + i));
         }
 
-        public static void PlayerbackDisposeCmds()
+        public static void PlaybackDisposeCmds()
         {
             for (int i = _disposalList.Count - 1; i >= 0; i--)
             {
@@ -735,7 +735,7 @@ namespace VECS
                 NativeMemory.Fill(buffer._hostPtr, (nuint)buffer.VkBufferSize, (byte)data);
             }
             buffer.SetBuffersDirty(true);
-            buffer._diryBuffers[Presenter.FrameIndex] = false;
+            buffer._dirtyBuffers[Presenter.FrameIndex] = false;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -25,12 +25,12 @@ namespace VECS
         private static readonly ConcurrentDictionary<string, ShaderFile> _cachedShaderFiles = [];
         private static readonly ConcurrentDictionary<int, ThreadCompiler> _threadCompilers = [];
 
-        private static ShadercShaderKind GetShaderKindFromFileExtention(string filePath)
+        private static ShadercShaderKind GetShaderKindFromFileExtension(string filePath)
         {
-            var extention = Path.GetExtension(filePath);
-            extention = extention.ToLower();
+            var extension = Path.GetExtension(filePath);
+            extension = extension.ToLower();
             
-            return extention switch
+            return extension switch
             {
                 
                 ".frag" => ShadercShaderKind.GlslFragmentShader,
@@ -142,7 +142,7 @@ namespace VECS
                 Options.SetIncludeCallbacks(IncludeResolve, IncludeRelease, null);
             }
 
-            public void SetShadingLanauge(ShadercSourceLanguage shadingLanguage)
+            public void SetShadingLanguage(ShadercSourceLanguage shadingLanguage)
             {
                 Options.SetSourceLanguage(shadingLanguage);
             }
@@ -156,7 +156,7 @@ namespace VECS
 
         public static ShaderModule Compile(string filePath)
         {
-            var kind = GetShaderKindFromFileExtention(filePath);
+            var kind = GetShaderKindFromFileExtension(filePath);
             if (!GraphicsDevice.MeshShading && (kind == ShadercShaderKind.GlslMeshShader || kind == ShadercShaderKind.GlslTaskShader))
             {
                 return null;
@@ -173,29 +173,6 @@ namespace VECS
             }
 
             var result = file.Compile(threadCompiler);
-
-            /*
-            CompilerOptions options = new()
-            {
-                TargetEnv = TargetEnvironmentVersion.Vulkan_1_3,
-                NaNClamp = true,
-                HlslOffsets = true,
-
-                SourceLanguage = GetShadingLanguage(filePath),
-                TargetSpv = SpirVVersion.Version_1_6,
-
-
-#if DEBUG
-                OptimizationLevel = OptimizationLevel.Zero,
-                GeneratedDebug = true,
-#else
-                OptimizationLevel = OptimizationLevel.Performance,
-                GeneratedDebug= true,
-#endif
-
-                ShaderStage = GetShaderKindFromFileExtention(filePath)
-            };
-            */
 
             switch (result.GetCompilationStatus())
             {
@@ -248,10 +225,10 @@ namespace VECS
             result.Release();
             return null;
         }
-        private static unsafe ShadercIncludeResult* IncludeResolve(void* userData, byte* reqSrc, int type, byte* reqeeSrc, nuint incDepth)
+        private static unsafe ShadercIncludeResult* IncludeResolve(void* userData, byte* reqSrc, int type, byte* requesteeSrc, nuint incDepth)
         {
             string incFile = null;
-            var nullParentStr = new VkUtf8String(reqeeSrc);
+            var nullParentStr = new VkUtf8String(requesteeSrc);
             var parentStr = nullParentStr.ToString();
 
             var parentDir = new FileInfo(parentStr).Directory.FullName;
@@ -304,7 +281,7 @@ namespace VECS
 
         private static ShaderFile LoadOrGetFile(string filePath)
         {
-            var kind = GetShaderKindFromFileExtention(filePath);
+            var kind = GetShaderKindFromFileExtension(filePath);
             if (!GraphicsDevice.MeshShading && (kind == ShadercShaderKind.GlslMeshShader || kind == ShadercShaderKind.GlslTaskShader))
             {
                 return null;
@@ -387,7 +364,7 @@ namespace VECS
             {
                 if (File.Exists(filePath))
                 {
-                    ShaderStage = GetShaderKindFromFileExtention(filePath);
+                    ShaderStage = GetShaderKindFromFileExtension(filePath);
                     ShadingLanguage = GetShadingLanguage(filePath);
                     FilePath = filePath;
                     FileName = Path.GetFileName(filePath);
@@ -404,7 +381,7 @@ namespace VECS
 
             public ShadercCompilationResult Compile(ThreadCompiler compiler)
             {
-                compiler.SetShadingLanauge(ShadingLanguage);
+                compiler.SetShadingLanguage(ShadingLanguage);
                 return compiler.Compiler.CompileIntoSpv(ShaderBytes, (uint)ShaderBytes.Length, ShaderStage, PathBytes, ENTRY_POINT_BYTES, compiler.Options);
             }
         }

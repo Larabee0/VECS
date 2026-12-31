@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace VECS.ECS.Physics
 {
-    public struct PoseIntegratorCallbacks : IPoseIntegratorCallbacks
+    public struct PoseIntegratorCallBacks : IPoseIntegratorCallbacks
     {
         /// <summary>
         /// Gravity to apply to dynamic bodies in the simulation.
@@ -31,7 +31,7 @@ namespace VECS.ECS.Physics
 
         public readonly bool IntegrateVelocityForKinematics => false;
 
-        public PoseIntegratorCallbacks(PhysicsSettings settings) : this()
+        public PoseIntegratorCallBacks(PhysicsSettings settings) : this()
         {
             Gravity = settings.Gravity;
             LinearDamping = settings.LinearDamping;
@@ -50,7 +50,7 @@ namespace VECS.ECS.Physics
             gravityWideDt = Vector3Wide.Broadcast(Gravity * dt);
         }
         /// <summary>
-        /// Callback for a bundle of bodies being integrated.
+        /// CallBack for a bundle of bodies being integrated.
         /// </summary>
         /// <param name="bodyIndices">Indices of the bodies being integrated in this bundle.</param>
         /// <param name="position">Current body positions.</param>
@@ -61,13 +61,13 @@ namespace VECS.ECS.Physics
         /// <param name="dt">Durations to integrate the velocity over. Can vary over lanes.</param>
         /// <param name="velocity">Velocity of bodies in the bundle. Any changes to lanes which are not active by the integrationMask will be discarded.</param>
         public readonly void IntegrateVelocity(Vector<int> bodyIndices, Vector3Wide position, QuaternionWide orientation, BodyInertiaWide localInertia, Vector<int> integrationMask, int workerIndex, Vector<float> dt, ref BodyVelocityWide velocity)
-        {   
+        {
             //This is a handy spot to implement things like position dependent gravity or per-body damping.
             //This implementation uses a single damping value for all bodies that allows it to be precomputed.
-            //We don't have to check for kinematics; IntegrateVelocityForKinematics returns false, so we'll never see them in this callback.
+            //We don't have to check for kinematics; IntegrateVelocityForKinematics returns false, so we'll never see them in this callBack.
             //Note that these are SIMD operations and "Wide" types. There are Vector<float>.Count lanes of execution being evaluated simultaneously.
             //The types are laid out in array-of-structures-of-arrays (AOSOA) format. That's because this function is frequently called from vectorized contexts within the solver.
-            //Transforming to "array of structures" (AOS) format for the callback and then back to AOSOA would involve a lot of overhead, so instead the callback works on the AOSOA representation directly.
+            //Transforming to "array of structures" (AOS) format for the callBack and then back to AOSOA would involve a lot of overhead, so instead the callBack works on the AOSOA representation directly.
             velocity.Linear = (velocity.Linear + gravityWideDt) * linearDampingDt;
             velocity.Angular *= angularDampingDt;
         }

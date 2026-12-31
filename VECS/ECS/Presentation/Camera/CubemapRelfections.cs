@@ -76,7 +76,7 @@ namespace VECS.ECS.Presentation
     }
 
 
-    internal class CubemapRelfections : SystemBase
+    internal class CubeMapReflections : SystemBase
     {
         private EntityQuery _probeInit;
         private EntityQuery _probeUpdate;
@@ -133,11 +133,11 @@ namespace VECS.ECS.Presentation
                     Matrix4x4 currentViewMatrix;
                     Matrix4x4 currentInverseViewMatrix;
 
-                    Cubemap cubemap = new("ReflectionProbeTex", probe.Resolution, Presenter.MainColourFormat, Vortice.Vulkan.VkSamplerAddressMode.ClampToEdge, Vortice.Vulkan.VkImageUsageFlags.TransferSrc | Vortice.Vulkan.VkImageUsageFlags.TransferDst | Vortice.Vulkan.VkImageUsageFlags.Sampled, true);
-                    int hash = cubemap.Hash;
+                    CubeMap cubeMap = new("ReflectionProbeTex", probe.Resolution, Presenter.MainColourFormat, Vortice.Vulkan.VkSamplerAddressMode.ClampToEdge, Vortice.Vulkan.VkImageUsageFlags.TransferSrc | Vortice.Vulkan.VkImageUsageFlags.TransferDst | Vortice.Vulkan.VkImageUsageFlags.Sampled, true);
+                    int hash = cubeMap.Hash;
                     ReflectionProbeCameras cameras = default;
-                    var buffer = EngineBuffers.TryGetBuffer(ShaderProperties.CubeRelfectionProbesId);
-                    var relfectionMatrixBuffer = ((SwapChainBuffer<CubeReflectionUniform>)buffer).HostBuffer;
+                    var buffer = EngineBuffers.TryGetBuffer(ShaderProperties.CubeReflectionProbesId);
+                    var reflectionMatrixBuffer = ((SwapChainBuffer<CubeReflectionUniform>)buffer).HostBuffer;
 
                     for (int i = 0; i < 6; i++)
                     {
@@ -152,12 +152,12 @@ namespace VECS.ECS.Presentation
                             ProjectionMatrix = cubeProjectionMatrix,
                             ClipFar = probe.FarPlane,
                             ClipNear = 0.1f,
-                            CullMode = CullModeFlags.Fustrum | CullModeFlags.Distance
+                            CullMode = CullModeFlags.Frustum | CullModeFlags.Distance
                         });
                         entityManager.AddComponent(probeCamera, new CameraDirectionalShadowScale() { Value = 0.25f });
                         entityManager.AddComponent(probeCamera, new CameraOutputOverride()
                         {
-                            CubemapFace = (uint)i,
+                            CubeMapFace = (uint)i,
                             OutputType = OutputType.TexCube,
                             DisplayIndex = -1,
                             TargetTexture = hash,
@@ -170,13 +170,13 @@ namespace VECS.ECS.Presentation
                         
                     }
 
-                    relfectionMatrixBuffer[0] = new(position, probe.FarPlane);
+                    reflectionMatrixBuffer[0] = new(position, probe.FarPlane);
                     buffer.WriteFromHostToActiveBuffer();
                     entityManager.AddComponent(entity,cameras);
 
                     if(entityManager.GetComponent<MaterialProviderComponent>(entity, out var component))
                     {
-                        AssetDataBase<MaterialProvider>.GetHashed(component.Value).Colour.SetCubeMap("relfectionMap".GetShaderPropertyId(), cubemap);
+                        AssetDataBase<MaterialProvider>.GetHashed(component.Value).Colour.SetCubeMap("reflectionMap".GetShaderPropertyId(), cubeMap);
                     }
 
                 });

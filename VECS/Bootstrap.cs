@@ -71,7 +71,7 @@ namespace VECS
                 sw.Stop();
                 if (LogLoadedAssembliesOnStart && LoadedAssemblies.Count > 0)
                 {
-                    Console.WriteLine("Assenbly loading completed in {0}ms", sw.ElapsedMilliseconds);
+                    Console.WriteLine("Assembly loading completed in {0}ms", sw.ElapsedMilliseconds);
                     Console.WriteLine("Logging loaded assemblies:");
                     LoadedAssemblies.ForEach(ass=> Console.WriteLine(ass.FullName));
                 }
@@ -210,7 +210,7 @@ namespace VECS
 
             if (overrideEntryPoint != null && entryPoint != null)
             {
-                throw new Exception($"An earlier Assembly already overrodde the entry point!\nAssembly {overrideEntryPoint.Assembly.FullName} defines an entry point ({overrideEntryPoint.FullName}) but so does the assembly {assembly.FullName} ({entryPoint.FullName})!\nOnly one assembly loaded can override the application entry point!");
+                throw new Exception($"An earlier Assembly already overrode the entry point!\nAssembly {overrideEntryPoint.Assembly.FullName} defines an entry point ({overrideEntryPoint.FullName}) but so does the assembly {assembly.FullName} ({entryPoint.FullName})!\nOnly one assembly loaded can override the application entry point!");
             }
             if (entryPoint != null)
             {

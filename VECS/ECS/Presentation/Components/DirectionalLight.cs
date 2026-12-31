@@ -1,6 +1,4 @@
-﻿using System.Numerics;
-
-namespace VECS.ECS.Presentation
+﻿namespace VECS.ECS.Presentation
 {
     public struct DirectionalLight : IComponent
     {

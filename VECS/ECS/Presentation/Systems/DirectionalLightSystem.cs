@@ -73,7 +73,7 @@ namespace VECS.ECS.Presentation
                     var entities = _directionalLightShadowQuery.GetEntities();
 
                     shadowHostBuffer.Realloc((uint)entities.Count);
-                    shadowHostBuffer.SetDebugName("DirectionaLightShadowBuffer");
+                    shadowHostBuffer.SetDebugName("DirectionalLightShadowBuffer");
                     frameInfo.DirectionalLightShadowCount = entities.Count;
                     UpdateDLShadowBuffer(entityManager, ref dirShadowCount, dirCount, entities, shadowHostBuffer.HostBuffer);
                 }
@@ -82,13 +82,12 @@ namespace VECS.ECS.Presentation
                     var entities = _directionalLightUpdateQuery.GetEntities();
 
                     shadowHostBuffer.Realloc((uint)(frameInfo.DirectionalLightShadowCount + entities.Count));
-                    shadowHostBuffer.SetDebugName("DirectionaLightShadowBuffer");
+                    shadowHostBuffer.SetDebugName("DirectionalLightShadowBuffer");
 
                     frameInfo.DirectionalLightCount = entities.Count;
                     UpdateDLBuffer(entityManager, ref dirCount, entities, lightHostBuffer.HostBuffer);
                 }
 
-                //frameInfo.DirectionalLightCount += frameInfo.DirectionalLightShadowCount;
                 frameInfo.DirectionalLightShadowCount = Math.Min(1, frameInfo.DirectionalLightShadowCount);
                 shadowHostBuffer.SetBuffersDirty(true);
                 lightHostBuffer.SetBuffersDirty(true);

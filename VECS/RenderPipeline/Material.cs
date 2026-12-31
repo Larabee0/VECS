@@ -15,14 +15,14 @@ namespace VECS
 
         public unsafe TemporaryDescriptor(DescriptorSetInfo setInfo)
         {
-            DescriptorBuffer = new(setInfo.DescriptorBuffers[0].Layout, setInfo._descriptorBindings, (int)setInfo._uniformCount, setInfo.StorageBufferCount > 0 || setInfo.UnifromBufferSize > 0, setInfo.ImageCount > 0);
+            DescriptorBuffer = new(setInfo.DescriptorBuffers[0].Layout, setInfo._descriptorBindings, (int)setInfo._uniformCount, setInfo.StorageBufferCount > 0 || setInfo.UniformBufferSize > 0, setInfo.ImageCount > 0);
 
 
-            var totalallocationSize = DescriptorBuffer.AllocationSize;
+            var totalAllocationSize = DescriptorBuffer.AllocationSize;
 
-            _hostBuffer = (byte*)NativeMemory.AlignedAlloc(totalallocationSize, (uint)GPUBufferExtensions.GetAlignment(DescriptorBuffer.AlignedSize));
+            _hostBuffer = (byte*)NativeMemory.AlignedAlloc(totalAllocationSize, (uint)GPUBufferExtensions.GetAlignment(DescriptorBuffer.AlignedSize));
 
-            NativeMemory.Fill(_hostBuffer, totalallocationSize, 0);
+            NativeMemory.Fill(_hostBuffer, totalAllocationSize, 0);
             DescriptorBuffer.SetHostPtr(_hostBuffer);
         }
 
@@ -54,7 +54,7 @@ namespace VECS
         public VkCullModeFlags CullMode = VkCullModeFlags.None;
         public bool OverrideCullMode = false;
         public bool AlphaClipping = false;
-        public float AlphaCutoff = 0.5f;
+        public float AlphaCutOff = 0.5f;
         public Texture2D AlphaTexture;
 
         public uint VariantIndex => _variantIndex;
@@ -124,12 +124,12 @@ namespace VECS
 
                             for (int k = 0; k < fill.ImageCount; k++)
                             {
-                                fill.SetTexture(EngineTextures.MissingTexture, k);
+                                fill.SetTexture(EngineTextures.FallBackTexture, k);
                             }
                         }
                         else
                         {
-                            _textures[i][imageIndex] = (SingleTexture)EngineTextures.MissingTexture;
+                            _textures[i][imageIndex] = (SingleTexture)EngineTextures.FallBackTexture;
                         }
                         WriteTexturesToDescriptorBuffer(binding.DescriptorSetIndex, binding.BindPoint);
                     }
@@ -485,12 +485,12 @@ namespace VECS
 
                             for (int k = 0; k < fill.ImageCount; k++)
                             {
-                                fill.SetTexture(EngineTextures.MissingTexture, k);
+                                fill.SetTexture(EngineTextures.FallBackTexture, k);
                             }
                         }
                         else
                         {
-                            _textures[i][imageIndex] = (SingleTexture)EngineTextures.MissingTexture;
+                            _textures[i][imageIndex] = (SingleTexture)EngineTextures.FallBackTexture;
                         }
                         WriteTexturesToDescriptorBuffer(binding.DescriptorSetIndex, binding.BindPoint);
                     }

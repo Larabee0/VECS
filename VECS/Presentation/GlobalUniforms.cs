@@ -51,9 +51,9 @@ namespace VECS
 
             Matrix4x4 projectionT = Matrix4x4.Transpose(ProjectionMatrix);
 
-            Vector4 frustrumX = (projectionT.GetMatrixRow(3) + projectionT.GetMatrixRow(0)).NormalizePlane();
-            Vector4 frustrumY = (projectionT.GetMatrixRow(3) + projectionT.GetMatrixRow(1)).NormalizePlane();
-            Frustum = new(frustrumX.X, frustrumX.Z, frustrumY.Y, frustrumY.Z);
+            Vector4 frustumX = (projectionT.GetMatrixRow(3) + projectionT.GetMatrixRow(0)).NormalizePlane();
+            Vector4 frustumY = (projectionT.GetMatrixRow(3) + projectionT.GetMatrixRow(1)).NormalizePlane();
+            Frustum = new(frustumX.X, frustumX.Z, frustumY.Y, frustumY.Z);
             P00 = ProjectionMatrix[0, 0];
             P11 = ProjectionMatrix[1, 1];
             NearPlane = camera.ClipNear;
@@ -230,7 +230,7 @@ namespace VECS
 
             Span<Matrix4x4> texMatrices = stackalloc Matrix4x4[6];
 
-            PointLightShadows.GetextureMatrices(Vector4.Zero, 1, texMatrices);
+            PointLightShadows.GeTextureMatrices(Vector4.Zero, 1, texMatrices);
             Matrix4x4 CubeProjectionMatrix = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, FarPlane);
 
             PositiveX = Matrix4x4.CreateLookAt(position, position + new Vector3(1.0f, 0.0f, 0.0f), new Vector3(0.0f, -1.0f, 0.0f)) * CubeProjectionMatrix;// * texMatrices[0];

@@ -5,9 +5,9 @@ using VECS.ECS.Presentation;
 
 namespace VECS
 {
-    internal readonly struct RenderMeshMaterialDrawComparerer : IComparer<RenderMesh>, IComparer<MaterialDrawCommand>
+    internal readonly struct RenderMeshMaterialDrawComparer : IComparer<RenderMesh>, IComparer<MaterialDrawCommand>
     {
-        public readonly static RenderMeshMaterialDrawComparerer Comparer = new();
+        public readonly static RenderMeshMaterialDrawComparer Comparer = new();
 
         public readonly int Compare(RenderMesh x, RenderMesh y)
         {

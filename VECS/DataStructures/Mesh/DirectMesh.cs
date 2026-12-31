@@ -1,11 +1,9 @@
 ﻿using System;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using System.Collections.Generic;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 using System.Collections.Concurrent;
-using System.Threading.Tasks;
 using System.Runtime.CompilerServices;
 using MeshOptimizer;
 
@@ -21,8 +19,8 @@ namespace VECS
         private ulong _allocatedIndexCount;
 
         private readonly DirectSubMeshInfo[] _subMeshInfo;
-        internal SubmeshMeshletData[] _submeshMeshletInfos;
-        private readonly DirectSubMesh[] _directSubMeshs;
+        internal SubMeshMeshletData[] _subMeshMeshletInfos;
+        private readonly DirectSubMesh[] _directSubMeshes;
         private readonly VertexAttribute[] _attributesInOrder;
         private readonly VkVertexInputBindingDescription[] _bindingDescriptions;
         private readonly VkVertexInputAttributeDescription[] _attributeDescriptions;
@@ -59,8 +57,8 @@ namespace VECS
         #endregion
 
         public DirectSubMeshInfo[] SubMeshInfos => _subMeshInfo;
-        public SubmeshMeshletData[] SubMeshMesletInfos => _submeshMeshletInfos;
-        public DirectSubMesh[] DirectSubMeshes => _directSubMeshs;
+        public SubMeshMeshletData[] SubMeshMeshletInfos => _subMeshMeshletInfos;
+        public DirectSubMesh[] DirectSubMeshes => _directSubMeshes;
         public VertexAttribute[] AllAttributesInOrder => _attributesInOrder;
         public VkVertexInputBindingDescription[] VkBindingDesc => _bindingDescriptions;
         public VkVertexInputAttributeDescription[] VkAttributeDesc => _attributeDescriptions;
@@ -102,7 +100,7 @@ namespace VECS
                             offsets[j] = info.VertexOffset;
                         }
                     }
-                    _indexOffsetBuffer.TryDellocateHostBuffer(true);
+                    _indexOffsetBuffer.TryDeallocateHostBuffer(true);
                 }
                 return _indexOffsetBuffer;
             }
@@ -132,7 +130,7 @@ namespace VECS
             }
         }
 
-        public bool CPU_Dellocated => Indices.IsEmpty;
+        public bool CPU_Deallocated => Indices.IsEmpty;
         public int VertexBufferCount => _vertexBuffers.Count;
         public ulong VertexBufferLength => _allocatedVertexCount;
         public ulong IndexBufferLength => _allocatedIndexCount;
@@ -142,16 +140,16 @@ namespace VECS
         {
             AssetName = name;
             _subMeshInfo = new DirectSubMeshInfo[meshes.Length];
-            _directSubMeshs = new DirectSubMesh[meshes.Length];
+            _directSubMeshes = new DirectSubMesh[meshes.Length];
             uint indexOffset = 0;
             uint vertexOffset = 0;
             for (uint i = 0; i < meshes.Length; i++)
             {
                 _subMeshInfo[i] = new(meshes[i].VertexCount, meshes[i].IndexCount, indexOffset, vertexOffset, i);
-                _directSubMeshs[i] = new DirectSubMesh(this, (int)i);
+                _directSubMeshes[i] = new DirectSubMesh(this, (int)i);
                 vertexOffset += meshes[i].VertexCount;
                 indexOffset += meshes[i].IndexCount;
-                AssetDataBase<DirectSubMesh>.Add(_directSubMeshs[i]);
+                AssetDataBase<DirectSubMesh>.Add(_directSubMeshes[i]);
             }
 
             _allocatedVertexCount = vertexOffset;
@@ -360,7 +358,7 @@ namespace VECS
             }
             else
             {
-                throw new KeyNotFoundException($"Key {attribute} not conusmed by this mesh");
+                throw new KeyNotFoundException($"Key {attribute} not consumed by this mesh");
             }
         }
 
@@ -396,9 +394,9 @@ namespace VECS
         {
             foreach (var buffer in _vertexBuffers.Values)
             {
-                buffer.TryDellocateHostBuffer();
+                buffer.TryDeallocateHostBuffer();
             }
-            IndexBuffer.TryDellocateHostBuffer();
+            IndexBuffer.TryDeallocateHostBuffer();
             IndexOffsetBuffer?.TryAllocHostBuffer();
         }
 
@@ -510,7 +508,7 @@ namespace VECS
 
             _disposed = true;
 
-            AssetDataBase<DirectSubMesh>.RemoveRange(_directSubMeshs);
+            AssetDataBase<DirectSubMesh>.RemoveRange(_directSubMeshes);
         }
 
         #region Reallocation

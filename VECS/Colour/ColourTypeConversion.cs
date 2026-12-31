@@ -9,7 +9,7 @@ namespace VECS
 {
     public static class ColourTypeConversion
     {
-        public static VKColour ToVkColor(this Vec4Colour c)
+        public static VKColour ToVkColour(this Vec4Colour c)
         {
             return new()
             {
@@ -20,7 +20,7 @@ namespace VECS
             };
         }
 
-        public static VKColour ToVkColor(this SystemColour c)
+        public static VKColour ToVkColour(this SystemColour c)
         {
             return new()
             {
@@ -31,7 +31,7 @@ namespace VECS
             };
         }
 
-        public static SystemColour ToSystemDrawingColor(this Vec4Colour c)
+        public static SystemColour ToSystemDrawingColour(this Vec4Colour c)
         {
             return SystemColour.FromArgb(
                 (byte)MathF.Round(Math.Clamp(c.W, 0, 1) * 255f), // a
@@ -40,7 +40,7 @@ namespace VECS
                 (byte)MathF.Round(Math.Clamp(c.Z, 0, 1) * 255f)); // b
         }
 
-        public static SystemColour ToSystemDrawingColor(this VKColour c)
+        public static SystemColour ToSystemDrawingColour(this VKColour c)
         {
             return SystemColour.FromArgb(c.A, c.R, c.G, c.B);
         }
@@ -50,12 +50,12 @@ namespace VECS
             return new Vec4Colour((float)(int)c.R / 255f, (float)(int)c.G / 255f, (float)(int)c.B / 255f, (float)(int)c.A / 255f);
         }
 
-        public static Vec4Colour ToColor(this SystemColour c)
+        public static Vec4Colour ToColour(this SystemColour c)
         {
             return new Vec4Colour((float)(int)c.R / 255f, (float)(int)c.G / 255f, (float)(int)c.B / 255f, (float)(int)c.A / 255f);
         }
 
-        //public static Vec4Colour ToColor(this AssimpColour c)
+        //public static Vec4Colour ToColour(this AssimpColour c)
         //{
         //    return new Vec4Colour(c.R, c.G , c.B, c.A );
         //}
@@ -68,7 +68,7 @@ namespace VECS
             }
             if (hex.Length != 6 && hex.Length != 8)
             {
-                Console.WriteLine(hex + " is not a valid hex color.");
+                Console.WriteLine(hex + " is not a valid hex colour.");
                 return new(1);
             }
             int r = int.Parse(hex[..2], NumberStyles.HexNumber);
@@ -95,12 +95,12 @@ namespace VECS
 
         public static Vec4Colour RandomColourFromRange(Random random, Vec4Colour a, Vec4Colour b)
         {
-            // VKColor colour1 = a.ToVkColor();
-            // VKColor colour2 = b.ToVkColor();
+            // VKColour colour1 = a.ToVkColour();
+            // VKColour colour2 = b.ToVkColour();
             // 
             // 
             // 
-            // VKColor randomColour = new()
+            // VKColour randomColour = new()
             // {
             //     A = (byte)random.Next(Math.Min(colour1.A, colour2.A), Math.Max(colour1.A, colour2.A)),
             //     B = (byte)random.Next(Math.Min(colour1.B, colour2.B), Math.Max(colour1.B, colour2.B)),
@@ -108,7 +108,7 @@ namespace VECS
             //     R = (byte)random.Next(Math.Min(colour1.R, colour1.R), Math.Max(colour1.R, colour2.R))
             // };
             // 
-            // return randomColour.ToColor();
+            // return randomColour.ToColour();
 
 
             return Vec4Colour.Lerp(a, b, random.NextSingle());

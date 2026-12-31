@@ -33,7 +33,7 @@ namespace VECS.LowLevel
         internal static SwapChainData[] SwapChainsForPresent;
         internal static SwapChainData MainSwapChainData => Application.MainWindow.SwapChainData;
 
-        internal static VkSemaphore[] _renderCompleteSemaBINARY; /// <see cref="SwapChain.SWAP_CHAIN_IMAGE_COUNT"/>>
+        internal static VkSemaphore[] _renderCompleteSemaphoreBINARY; /// <see cref="SwapChain.SWAP_CHAIN_IMAGE_COUNT"/>>
 
         internal static VkExtent2D SwapChainExtent => MainSwapChainData.SwapChainExtent;
 
@@ -107,7 +107,7 @@ namespace VECS.LowLevel
         {
             for (int i = 0; i < SWAP_CHAIN_IMAGE_COUNT; i++)
             {
-                GraphicsDevice.DeviceAPI.vkDestroySemaphore(_renderCompleteSemaBINARY[i]);
+                GraphicsDevice.DeviceAPI.vkDestroySemaphore(_renderCompleteSemaphoreBINARY[i]);
             }
         }
 

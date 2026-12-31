@@ -5,28 +5,9 @@ using VECS.ECS.Presentation;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 using MeshOptimizer;
-using System.Runtime.InteropServices;
-using System.Runtime.CompilerServices;
 
 namespace VECS
 {
-    [StructLayout(LayoutKind.Sequential, Size = 32)]
-    public struct VECSMeshlet
-    {
-        public Meshlet Meshlet;
-        public uint Visbility;
-
-        public uint vertex_offset => Meshlet.vertex_offset;
-        public uint triangle_offset => Meshlet.triangle_offset;
-        public uint vertex_count => Meshlet.vertex_count;
-        public uint triangle_count => Meshlet.triangle_count;
-
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static implicit operator VECSMeshlet(Meshlet meshlet) => new() { Meshlet = meshlet };
-
-    }
-
     public static class MeshExtensions
     {
         #region  Subdivision
@@ -100,9 +81,9 @@ namespace VECS
                 return;
             }
             var srcVertices = src.Vertices;
-            var srcIndices = src.Indicies;
+            var srcIndices = src.Indices;
             var dstVertices = dst.Vertices;
-            var dstIndices = dst.Indicies;
+            var dstIndices = dst.Indices;
             uint vertexOffset = 0;
             uint indexOffset = 0;
             for (int i = 0; i < src.IndexCount; i += 3)
@@ -300,7 +281,7 @@ namespace VECS
         public const uint MAX_MESHLET_TRIS = 96;
         public const float MESHLET_CONE_WEIGHT = 0.0f;
 
-        private static unsafe SubmeshMeshletData CreateMeshlets(DirectSubMesh subMesh,
+        private static unsafe SubMeshMeshletData CreateMeshlets(DirectSubMesh subMesh,
             ref Meshlet[] srcMeshlets,
             ref ShaderAABB[] srcMeshletBounds,
             ref uint[] srcMeshletVertices,
@@ -309,26 +290,26 @@ namespace VECS
             DirectMesh directMesh = subMesh.DirectMeshBuffer;
             uint vertexPositionStride = directMesh.ConsumedAttributes[VertexAttribute.Position].AttributeByteSize;
             uint meshletCount = (uint)Meshopt.BuildMeshletsBound(subMesh.IndexCount, MAX_MESHLET_VERTS, MAX_MESHLET_TRIS);
-            SubmeshMeshletData submeshMeshletData = new(meshletCount);
+            SubMeshMeshletData subMeshMeshletData = new(meshletCount);
 
             Meshlet[] meshlets = new Meshlet[meshletCount];
             ShaderAABB[] meshletBounds = new ShaderAABB[meshletCount];
-            uint[] meshletVertices = new uint[submeshMeshletData.VertexCount];
-            byte[] meshletTriangles = new byte[submeshMeshletData.TriangleCount];
+            uint[] meshletVertices = new uint[subMeshMeshletData.VertexCount];
+            byte[] meshletTriangles = new byte[subMeshMeshletData.TriangleCount];
 
-            fixed (uint* srcIndices = &subMesh.Indicies[0])
+            fixed (uint* srcIndices = &subMesh.Indices[0])
             {
                 fixed (float* srcVertices = &subMesh.GetVertexDataSpan<Vector3>(VertexAttribute.Position)[0].X)
                 {
-                    fixed (Meshlet* subMeshlets = &meshlets[submeshMeshletData.MeshletOffset])
+                    fixed (Meshlet* subMeshlets = &meshlets[subMeshMeshletData.MeshletOffset])
                     {
-                        fixed (ShaderAABB* subMeshletBounds = &meshletBounds[submeshMeshletData.MeshletOffset])
+                        fixed (ShaderAABB* subMeshletBounds = &meshletBounds[subMeshMeshletData.MeshletOffset])
                         {
-                            fixed (uint* subMeshletVertices = &meshletVertices[submeshMeshletData.VertexOffset])
+                            fixed (uint* subMeshletVertices = &meshletVertices[subMeshMeshletData.VertexOffset])
                             {
-                                fixed (byte* subMeshetTriangles = &meshletTriangles[submeshMeshletData.TriangleOffset])
+                                fixed (byte* subMeshletTriangles = &meshletTriangles[subMeshMeshletData.TriangleOffset])
                                 {
-                                    submeshMeshletData = CreateMeshlets(meshletCount,
+                                    subMeshMeshletData = CreateMeshlets(meshletCount,
                                     subMesh.IndexCount,
                                     subMesh.VertexCount,
                                     vertexPositionStride,
@@ -337,7 +318,7 @@ namespace VECS
                                     subMeshlets,
                                     subMeshletBounds,
                                     subMeshletVertices,
-                                    subMeshetTriangles);
+                                    subMeshletTriangles);
                                 }
                             }
                         }
@@ -345,34 +326,34 @@ namespace VECS
                 }
             }
 
-            submeshMeshletData.MeshletOffset = srcMeshlets.Length;
-            submeshMeshletData.VertexOffset = srcMeshletVertices.Length;
-            submeshMeshletData.TriangleOffset = srcMeshletTriangles.Length;
+            subMeshMeshletData.MeshletOffset = srcMeshlets.Length;
+            subMeshMeshletData.VertexOffset = srcMeshletVertices.Length;
+            subMeshMeshletData.TriangleOffset = srcMeshletTriangles.Length;
 
-            Array.Resize(ref srcMeshlets, srcMeshlets.Length + submeshMeshletData.MeshletCount);
-            Array.Resize(ref srcMeshletBounds, srcMeshletBounds.Length + submeshMeshletData.MeshletCount);
-            Array.Resize(ref srcMeshletVertices, srcMeshletVertices.Length + submeshMeshletData.VertexCount);
-            Array.Resize(ref srcMeshletTriangles, srcMeshletTriangles.Length + submeshMeshletData.TriangleCount);
+            Array.Resize(ref srcMeshlets, srcMeshlets.Length + subMeshMeshletData.MeshletCount);
+            Array.Resize(ref srcMeshletBounds, srcMeshletBounds.Length + subMeshMeshletData.MeshletCount);
+            Array.Resize(ref srcMeshletVertices, srcMeshletVertices.Length + subMeshMeshletData.VertexCount);
+            Array.Resize(ref srcMeshletTriangles, srcMeshletTriangles.Length + subMeshMeshletData.TriangleCount);
 
-            var mesletSrc = meshlets.AsSpan(0, submeshMeshletData.MeshletCount);
-            var mesletDst = srcMeshlets.AsSpan(submeshMeshletData.MeshletOffset, submeshMeshletData.MeshletCount);
+            var meshletSrc = meshlets.AsSpan(0, subMeshMeshletData.MeshletCount);
+            var meshletDst = srcMeshlets.AsSpan(subMeshMeshletData.MeshletOffset, subMeshMeshletData.MeshletCount);
 
-            var boundsSrc = meshletBounds.AsSpan(0, submeshMeshletData.MeshletCount);
-            var boundsDst = srcMeshletBounds.AsSpan(submeshMeshletData.MeshletOffset, submeshMeshletData.MeshletCount);
+            var boundsSrc = meshletBounds.AsSpan(0, subMeshMeshletData.MeshletCount);
+            var boundsDst = srcMeshletBounds.AsSpan(subMeshMeshletData.MeshletOffset, subMeshMeshletData.MeshletCount);
 
-            var vertsSrc = meshletVertices.AsSpan(0, submeshMeshletData.VertexCount);
-            var vertsDst = srcMeshletVertices.AsSpan(submeshMeshletData.VertexOffset, submeshMeshletData.VertexCount);
+            var vertsSrc = meshletVertices.AsSpan(0, subMeshMeshletData.VertexCount);
+            var vertsDst = srcMeshletVertices.AsSpan(subMeshMeshletData.VertexOffset, subMeshMeshletData.VertexCount);
 
-            var trisSrc = meshletTriangles.AsSpan(0, submeshMeshletData.TriangleCount);
-            var trisDst = srcMeshletTriangles.AsSpan(submeshMeshletData.TriangleOffset, submeshMeshletData.TriangleCount);
+            var trisSrc = meshletTriangles.AsSpan(0, subMeshMeshletData.TriangleCount);
+            var trisDst = srcMeshletTriangles.AsSpan(subMeshMeshletData.TriangleOffset, subMeshMeshletData.TriangleCount);
 
-            mesletSrc.CopyTo(mesletDst);
+            meshletSrc.CopyTo(meshletDst);
 
             boundsSrc.CopyTo(boundsDst);
             vertsSrc.CopyTo(vertsDst);
             trisSrc.CopyTo(trisDst);
 
-            return submeshMeshletData;
+            return subMeshMeshletData;
         }
 
         public static void CreateMeshlets(this DirectMesh srcMesh)
@@ -383,7 +364,7 @@ namespace VECS
             }
 
             var subMeshes = srcMesh.SubMeshInfos;
-            SubmeshMeshletData[] submeshMeshletDatas = srcMesh._submeshMeshletInfos = new SubmeshMeshletData[subMeshes.Length];
+            SubMeshMeshletData[] subMeshMeshletDatas = srcMesh._subMeshMeshletInfos = new SubMeshMeshletData[subMeshes.Length];
 
             // this is over allocated for worse case scenarios
             Meshlet[] meshlets = [];
@@ -392,13 +373,13 @@ namespace VECS
             byte[] meshletTriangles = [];
             for (int i = 0; i < subMeshes.Length; i++)
             {
-                submeshMeshletDatas[i] = CreateMeshlets(srcMesh.DirectSubMeshes[i], ref meshlets, ref meshletBounds, ref meshletVertices, ref meshletTriangles);
+                subMeshMeshletDatas[i] = CreateMeshlets(srcMesh.DirectSubMeshes[i], ref meshlets, ref meshletBounds, ref meshletVertices, ref meshletTriangles);
             }
 
-            UploadMesletData(srcMesh, meshlets, meshletBounds, meshletVertices, meshletTriangles);
+            UploadMeshletData(srcMesh, meshlets, meshletBounds, meshletVertices, meshletTriangles);
         }
 
-        private static void UploadMesletData(DirectMesh srcMesh,
+        private static void UploadMeshletData(DirectMesh srcMesh,
             Meshlet[] meshlets,
             ShaderAABB[] meshletBounds,
             uint[] meshletVertices,
@@ -407,7 +388,7 @@ namespace VECS
             int meshletVertexCount = meshletVertices.Length;
             int meshletIndexCount = meshletTriangles.Length;
             DirectSubMeshInfo[] subMeshes = srcMesh.SubMeshInfos;
-            SubmeshMeshletData[] submeshMeshletDatas = srcMesh._submeshMeshletInfos;
+            SubMeshMeshletData[] subMeshMeshletDatas = srcMesh._subMeshMeshletInfos;
 
 
             // keep the vertex map
@@ -426,11 +407,11 @@ namespace VECS
             // copy remapped vertex buffers
             for (int i = 0; i < srcMesh.AllAttributesInOrder.Length; i++)
             {
-                UploadMeshletVertexData(srcMesh, meshletVertexCount, subMeshes, submeshMeshletDatas, i);
+                UploadMeshletVertexData(srcMesh, meshletVertexCount, subMeshes, subMeshMeshletDatas, i);
             }
 
             // copy meshlet index buffer
-            UploadMesletIndexData(srcMesh, submeshMeshletDatas, meshletTriangles, meshletIndexCount);
+            UploadMeshletIndexData(srcMesh, subMeshMeshletDatas, meshletTriangles, meshletIndexCount);
 
             // copy meshlets - this gets to be CPU coherent
             srcMesh._meshletBuffer = UploadMeshletData(meshlets, srcMesh._meshletBuffer);
@@ -442,7 +423,7 @@ namespace VECS
             GraphicsDevice.SetObjectName(VkObjectType.Buffer, srcMesh._meshletBoundsBuffer.VkBuffer.Handle, $"{srcMesh.AssetName}_Meshlet_Bounds_Buffer");
         }
 
-        private static void UploadMeshletVertexData(DirectMesh srcMesh, int meshletVertexCount, DirectSubMeshInfo[] subMeshes, SubmeshMeshletData[] submeshMeshletDatas, int i)
+        private static void UploadMeshletVertexData(DirectMesh srcMesh, int meshletVertexCount, DirectSubMeshInfo[] subMeshes, SubMeshMeshletData[] subMeshMeshletDatas, int i)
         {
             VertexAttribute attribute = srcMesh.AllAttributesInOrder[i];
             var attributeDesc = srcMesh.ConsumedAttributes[attribute];
@@ -458,24 +439,24 @@ namespace VECS
             GraphicsDevice.SetObjectName(VkObjectType.Buffer, buffer.VkBuffer.Handle, $"{srcMesh.AssetName}_Meshlet_{attribute}");
             buffer.TryAllocHostBuffer(false);
 
-            MeshletCopyVertexDataToGPUBuffer(srcMesh, subMeshes, submeshMeshletDatas, attribute, buffer, attributeStride);
+            MeshletCopyVertexDataToGPUBuffer(srcMesh, subMeshes, subMeshMeshletDatas, attribute, buffer, attributeStride);
 
             buffer.WriteFromHostBuffer();
             srcMesh._vertexBuffersMeshShader[attribute] = buffer;
         }
 
-        // this casues a CLR error
-        private static unsafe void MeshletCopyVertexDataToGPUBuffer(DirectMesh srcMesh, DirectSubMeshInfo[] subMeshes, SubmeshMeshletData[] submeshMeshletDatas, VertexAttribute attribute, GPUBuffer buffer, uint attributeStride)
+        
+        private static unsafe void MeshletCopyVertexDataToGPUBuffer(DirectMesh srcMesh, DirectSubMeshInfo[] subMeshes, SubMeshMeshletData[] subMeshMeshletDatas, VertexAttribute attribute, GPUBuffer buffer, uint attributeStride)
         {
             for (int j = 0; j < subMeshes.Length; j++)
             {
-                var submeshData = subMeshes[j];
-                var meshletData = submeshMeshletDatas[j];
+                var subMeshData = subMeshes[j];
+                var meshletData = subMeshMeshletDatas[j];
 
-                // src dst data might be anything from a float to a vec4 sooo treat everything as a byte
+                // src dst data might be anything from a float to a vec4 so treat everything as a byte
                 var srcVertexData = new Span<byte>(
-                    srcMesh.GetUnsafeVertexBuffer(attribute, submeshData.VertexOffset),
-                    (int)submeshData.VertexCount * (int)attributeStride
+                    srcMesh.GetUnsafeVertexBuffer(attribute, subMeshData.VertexOffset),
+                    (int)subMeshData.VertexCount * (int)attributeStride
                 );
 
                 var dstVertexData = new Span<byte>(
@@ -484,8 +465,6 @@ namespace VECS
                 );
 
                 dstVertexData.Clear();
-
-                // var totalBytes = attributeStride * submeshData.VertexCount;
 
                 Span<uint> vertexMap = srcMesh._meshShaderVertexMap.AsSpan(meshletData.VertexOffset, meshletData.VertexCount);
 
@@ -504,7 +483,7 @@ namespace VECS
             }
         }
 
-        private static void UploadMesletIndexData(DirectMesh srcMesh, SubmeshMeshletData[] submeshMeshletDatas, byte[] meshletTriangles, int meshletIndexCount)
+        private static void UploadMeshletIndexData(DirectMesh srcMesh, SubMeshMeshletData[] subMeshMeshletDatas, byte[] meshletTriangles, int meshletIndexCount)
         {
             var indexBuffer = srcMesh._meshletIndexBuffer;
             if (indexBuffer != null && !indexBuffer.IsDisposed)
@@ -518,14 +497,14 @@ namespace VECS
 
             int indexAccumulator = 0;
 
-            for (int i = 0; i < submeshMeshletDatas.Length; i++)
+            for (int i = 0; i < subMeshMeshletDatas.Length; i++)
             {
-                var submeshMeshletData = submeshMeshletDatas[i];
-                var srcTris = meshletTriangles.AsSpan(submeshMeshletData.TriangleOffset, submeshMeshletData.TriangleCount);
-                srcTris.CopyTo(host.Slice(indexAccumulator, submeshMeshletData.TriangleCount));
-                submeshMeshletData.TriangleOffset = indexAccumulator;
-                submeshMeshletDatas[i] = submeshMeshletData;
-                indexAccumulator += submeshMeshletData.TriangleCount;
+                var subMeshMeshletData = subMeshMeshletDatas[i];
+                var srcTris = meshletTriangles.AsSpan(subMeshMeshletData.TriangleOffset, subMeshMeshletData.TriangleCount);
+                srcTris.CopyTo(host.Slice(indexAccumulator, subMeshMeshletData.TriangleCount));
+                subMeshMeshletData.TriangleOffset = indexAccumulator;
+                subMeshMeshletDatas[i] = subMeshMeshletData;
+                indexAccumulator += subMeshMeshletData.TriangleCount;
             }
 
             indexBuffer.WriteFromHostBuffer();
@@ -535,7 +514,7 @@ namespace VECS
         private static GPUBuffer<T> UploadMeshletData<T>(T[] data, GPUBuffer<T> buffer) where T : unmanaged
         {
             GPUBuffer<T> newBuffer;
-            // if the buffer is null, disposed or of mistmatched size it needs realloc
+            // if the buffer is null, disposed or of mismatched size it needs realloc
             if ((buffer == null) || buffer.IsDisposed)
             {
                 if (buffer != null && !buffer.IsDisposed)
@@ -558,7 +537,7 @@ namespace VECS
             return newBuffer;
         }
 
-        private unsafe static SubmeshMeshletData CreateMeshlets(uint meshletCount,
+        private unsafe static SubMeshMeshletData CreateMeshlets(uint meshletCount,
             uint srcIndexCount,
             uint srcVertexCount,
             uint srcVertexStride,
@@ -583,7 +562,7 @@ namespace VECS
             );
 
             var last = meshlets[meshletCount - 1];
-            var submeshData = new SubmeshMeshletData()
+            var subMeshData = new SubMeshMeshletData()
             {
                 MeshletCount = (int)meshletCount,
                 VertexCount = (int)(last.vertex_offset + last.vertex_count),
@@ -598,7 +577,7 @@ namespace VECS
                 Meshopt.OptimizeMeshlet(verts, tris, meshlet.triangle_count, meshlet.vertex_count);
                 var sphere = Meshopt.ComputeMeshletBounds(verts, tris, meshlet.triangle_count, srcVertices, srcVertexCount, srcVertexStride);
 
-                AABB aabb = AABB.FromCenterExtents(new(sphere.center[0], sphere.center[1], sphere.center[2]), new(sphere.radius));
+                AABB aabb = AABB.FromCentreExtents(new(sphere.center[0], sphere.center[1], sphere.center[2]), new(sphere.radius));
 
                 meshletBounds[i] = new ShaderAABB(aabb,CullOverrides.None);
                 //meshletBounds[i] = new ShaderAABB(CalculateIndexBasedAABB(
@@ -606,7 +585,7 @@ namespace VECS
                 //    new Span<byte>(tris,(int)meshlet.triangle_count * 3)), CullOverrides.None);
             }
 
-            return submeshData;
+            return subMeshData;
         }
 
         #endregion
@@ -650,7 +629,7 @@ namespace VECS
 #if DEBUG
             if (directMesh._consumedAttributes.ContainsKey(vertexAttribute.attribute))
             {
-                throw new ArgumentException($"Given vertex attributre {vertexAttribute} already present in the vertex buffers");
+                throw new ArgumentException($"Given vertex attribute {vertexAttribute} already present in the vertex buffers");
             }
 #endif
             var vertexCount = directMesh.VertexBufferLength;
@@ -684,13 +663,13 @@ namespace VECS
             return buffer;
         }
 
-        public static void RecalcualteAllNormals(this DirectMesh directMesh)
+        public static void RecalculateAllNormals(this DirectMesh directMesh)
         {
             ComputeNormals.DispatchSingleTimeCmd(directMesh);
             directMesh.GetBufferAtAttribute(VertexAttribute.Normal).SetGPUBufferChanged(true);
         }
 
-        public static void RecalcualteAllNormals(this DirectMesh directMesh, VkCommandBuffer commandBuffer)
+        public static void RecalculateAllNormals(this DirectMesh directMesh, VkCommandBuffer commandBuffer)
         {
             ComputeNormals.Dispatch(commandBuffer, Presenter.FrameIndex, directMesh);
             directMesh.GetBufferAtAttribute(VertexAttribute.Normal).SetGPUBufferChanged(true);
@@ -743,7 +722,7 @@ namespace VECS
             }
             var dst = new DirectMesh(name, src.AttributeDescriptions, subMeshes);
 
-            if (src.CPU_Dellocated)
+            if (src.CPU_Deallocated)
             {
                 var cmd = GraphicsDevice.BeginSingleTimeCommandBuffer();
                 var srcVertexBuffers = src._vertexBuffers;

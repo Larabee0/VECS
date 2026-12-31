@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Numerics;
-using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.LowLevel;
 using Vortice.Vulkan;
@@ -18,7 +16,7 @@ namespace VECS
         private DepthOnlyQueue _depthOnlyQueue;
         private ForwardQueue _forwardQueue;
 
-        private OIT _orderIndpTransparency;
+        private OIT _orderIndependentTransparency;
         private SMAA _smaa;
         private Skybox _skybox;
         public VkFormat MainColourFormat => VkFormat.R16G16B16A16Sfloat;
@@ -42,7 +40,7 @@ namespace VECS
             _depthOnlyQueue = new DepthOnlyQueue("DepthOnly");
             _forwardQueue = new ForwardQueue("Forward");
 
-            _orderIndpTransparency = new(this);
+            _orderIndependentTransparency = new(this);
             _smaa = new(this);
             _skybox = new(this);
         }
@@ -53,7 +51,7 @@ namespace VECS
             var windowExtents = Application.MainWindow.WindowExtent;
 
             MainColourAttachment = IRenderer.CreateOrUpdateRT(MainColourAttachment, RenderGraph.MainColourAttachment, ShaderProperties.MainColourAttachmentId, windowExtents, MainColourFormat, new VkClearValue(0, 0, 0, 1));
-            DepthAttachment = IRenderer.CreateOrUpdateRT(DepthAttachment, "DepthAttacment", ShaderProperties.MainDepthAttachmentId, windowExtents, DepthFormat, new VkClearValue(1,0));
+            DepthAttachment = IRenderer.CreateOrUpdateRT(DepthAttachment, "DepthAttachment", ShaderProperties.MainDepthAttachmentId, windowExtents, DepthFormat, new VkClearValue(1,0));
 
             _smaa?.RecreateRenderTargets();
             _onScreenSizeChanged?.Invoke();
@@ -66,7 +64,7 @@ namespace VECS
 
         public unsafe void Render(RendererFrameInfo frameInfo, int imageIndex)
         {
-            // blit renderImage into swapchain
+            // blit renderImage into swap chain
             var extents = SwapChain.SwapChainExtent;
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "SwapChain Blit");
             BlitFromMainColour(frameInfo.CommandBuffer, SwapChain.MainSwapChainData.SwapChainImages[imageIndex], (int)extents.width, (int)extents.height, VkImageAspectFlags.Color);

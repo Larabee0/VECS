@@ -1,5 +1,4 @@
 ﻿using BepuPhysics;
-using VECS.ECS;
 
 namespace VECS.ECS.Physics
 {

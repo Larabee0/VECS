@@ -10,7 +10,7 @@ namespace VECS
         public void OnAssemblyLoad();
 
         /// <summary>
-        /// Called on all loaded assembies after assembly loading phase is complete
+        /// Called on all loaded assemblies after assembly loading phase is complete
         /// </summary>
         public void OnAllAssemblyLoaded();
 
@@ -48,7 +48,7 @@ namespace VECS
 
         /// <summary>
         /// Called at the top of <see cref="Application.Dispose"/>"/>
-        /// This is called beforethe default world is disposed
+        /// This is called before the default world is disposed
         /// </summary>
         public void PreApplicationDispose();
     }

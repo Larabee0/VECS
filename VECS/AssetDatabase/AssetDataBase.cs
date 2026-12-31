@@ -22,24 +22,24 @@ namespace VECS
         private static Action<T> OnAdded;
         private static Action<T> OnRemoved;
 
-        public static void AddOnAddedListener(Action<T> callback)
+        public static void AddOnAddedListener(Action<T> callBack)
         {
-            OnAdded += callback;
+            OnAdded += callBack;
         }
 
-        public static void RemoveOnAddedListener(Action<T> callback)
+        public static void RemoveOnAddedListener(Action<T> callBack)
         {
-            OnAdded -= callback;
+            OnAdded -= callBack;
         }
 
-        public static void AddOnRemovedListener(Action<T> callback)
+        public static void AddOnRemovedListener(Action<T> callBack)
         {
-            OnRemoved += callback;
+            OnRemoved += callBack;
         }
 
-        public static void RemoveOnRemovedListener(Action<T> callback)
+        public static void RemoveOnRemovedListener(Action<T> callBack)
         {
-            OnRemoved -= callback;
+            OnRemoved -= callBack;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -85,11 +85,11 @@ namespace VECS
 
             while (_assetsByName.ContainsKey(newName))
             {
-                var untocuhedname = newName;
+                var untouchedName = newName;
                 newName += "^" + (int)MathF.Round(Random.Shared.NextSingle() * 1000f);
                 Console.WriteLine("Adding duplicate {0} name: {1} generated name:{2}",
                     typeof(T),
-                    untocuhedname,
+                    untouchedName,
                     newName
                 );
 #if DEBUG
@@ -127,11 +127,11 @@ namespace VECS
             while (_assetsByName.ContainsKey(asset.AssetName))
             {
                 T t = asset;
-                var untocuhedname = asset.AssetName;
+                var untouchedName = asset.AssetName;
                 t.AssetName +="^"+ (int)MathF.Round(Random.Shared.NextSingle() * 1000f);
                 Console.WriteLine("Adding duplicate {0} name: {1} generated name:{2}",
                     typeof(T),
-                    untocuhedname,
+                    untouchedName,
                     asset.AssetName
                 );
 #if DEBUG

@@ -9,9 +9,9 @@ using VECS.LowLevel;
 namespace VECS
 {
     /// <summary>
-    /// class for mangaging user input outside of resizing the window and closing it (with esc)
+    /// class for managing user input outside of resizing the window and closing it (with esc)
     /// This handles input like mouse movement for the camera
-    /// and wasd for moving around the sceen.
+    /// and wasd for moving around the screen.
     /// 
     /// This uses teh SDL3 events system*
     /// *apart from mouse motion because this didn't behave well.
@@ -216,7 +216,7 @@ namespace VECS
         }
 
         /// <summary>
-        /// defines a pointable function for handling a right click event.
+        /// defines a point-able function for handling a right click event.
         /// </summary>
         /// <param name="n"></param>
         /// <param name="eventPtr"></param>
@@ -255,7 +255,7 @@ namespace VECS
         }
 
         /// <summary>
-        /// defines a pointale function for handling wasd input events
+        /// defines a point-table function for handling wasd input events
         /// </summary>
         /// <param name="n"></param>
         /// <param name="eventPtr"></param>
@@ -320,6 +320,5 @@ namespace VECS
             OnMouseWheel?.Invoke(wheel.y);
             OnMouseWheelH?.Invoke(wheel.x);
         }
-
     }
 }

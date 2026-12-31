@@ -1,5 +1,4 @@
-﻿using System;
-using System.Numerics;
+﻿using System.Numerics;
 using System.Runtime.CompilerServices;
 namespace VECS.ECS.Presentation
 {
@@ -29,8 +28,8 @@ namespace VECS.ECS.Presentation
         public readonly static int WorldRenderBoundsShaderPropertyId = "boundsBuffer".GetShaderPropertyId();
 
         public WorldRenderBoundsRB() : base(WorldRenderBoundsShaderPropertyId,
-            new(AABB.FromCenterSize(Vector3.Zero, Vector3.One), CullOverrides.None),
-            new(AABB.FromCenterSize(Vector3.Zero, Vector3.One), CullOverrides.None))
+            new(AABB.FromCentreSize(Vector3.Zero, Vector3.One), CullOverrides.None),
+            new(AABB.FromCentreSize(Vector3.Zero, Vector3.One), CullOverrides.None))
         {
 
         }

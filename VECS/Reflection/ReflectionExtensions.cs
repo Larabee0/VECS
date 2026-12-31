@@ -5,7 +5,7 @@ using System.Reflection;
 
 namespace VECS
 {
-    public static class ReflectionExtensionss
+    public static class ReflectionExtensions
     {
         private static readonly Dictionary<Type, List<Type>> cachedSubclassesNonAbstract = [];
         private static readonly HashSet<Type> tmpAllTypesHashSet = [];

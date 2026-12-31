@@ -22,7 +22,7 @@ namespace VECS
         internal static SwapChainBuffer<SpotLightUniform> SpotLightBuffer;
 
 
-        internal static SwapChainBuffer<CubeReflectionUniform> CubeRelfectionBuffer;
+        internal static SwapChainBuffer<CubeReflectionUniform> CubeReflectionBuffer;
 
         internal static SwapChainBuffer<Matrix4x4> DirectionalLightMatsBuffer;
         internal static SwapChainBuffer<Matrix4x4> PointLightMatsBuffer;
@@ -42,7 +42,7 @@ namespace VECS
         {
             if(!_engineBuffers.TryAdd(propertyId, buffer))
             {
-                throw new ArgumentException($"Key {propertyId} already exists in the enginebuffers dictionary, use UpdateEngineBuffer to replace it");
+                throw new ArgumentException($"Key {propertyId} already exists in the engine buffers dictionary, use UpdateEngineBuffer to replace it");
             }
         }
 
@@ -50,7 +50,7 @@ namespace VECS
         {
             if(!_engineBuffers.TryGetValue(propertyId, out var existing) || !_engineBuffers.TryUpdate(propertyId, buffer, existing))
             {
-                throw new KeyNotFoundException($"Key {propertyId} has no buffer assocaited with it, use AddEngineBuffer to add it");
+                throw new KeyNotFoundException($"Key {propertyId} has no buffer associated with it, use AddEngineBuffer to add it");
             }
             Pipeline._descriptorReWrite = true;
         }
@@ -85,7 +85,7 @@ namespace VECS
             PointLightBuffer = new(PointLightShadows.MAX_POINT_LIGHT_SHADOW_CASTERS, BufferUsageFlags, true);
             SpotLightBuffer = new(SpotLightShadows.MAX_SPOT_LIGHT_SHADOW_CASTERS, BufferUsageFlags, true);
 
-            CubeRelfectionBuffer = new(1, BufferUsageFlags, true);
+            CubeReflectionBuffer = new(1, BufferUsageFlags, true);
 
             DirectionalLightMatsBuffer = new(Presenter.MAX_CAMERAS * 20 * DirectionalLightShadows.MAX_CASCADE_COUNT, BufferUsageFlags, true);
             PointLightMatsBuffer = new(PointLightShadows.MAX_POINT_LIGHT_SHADOW_CASTERS * 6, BufferUsageFlags, true);
@@ -93,12 +93,12 @@ namespace VECS
             TetrahedronPointLightMatsBuffer = new(PointLightShadows.MAX_POINT_LIGHT_SHADOW_CASTERS * 4, BufferUsageFlags, true);
             TetrahedronPointLightPlanesBuffer = new(PointLightShadows.MAX_POINT_LIGHT_SHADOW_CASTERS * 12, BufferUsageFlags, true);
 
-            CubeRelfectionBuffer.SetDebugName("CubeRelfectionBuffer");
+            CubeReflectionBuffer.SetDebugName("CubeReflectionBuffer");
 
             CameraDataBuffer.SetDebugName("CameraDataBuffer");
 
             LightingInfoBuffer.SetDebugName("LightingInfoBuffer");
-            DirectionalLightShadowBuffer.SetDebugName("DirectionaLightShadowBuffer");
+            DirectionalLightShadowBuffer.SetDebugName("DirectionalLightShadowBuffer");
             DirectionalLightBuffer.SetDebugName("DirectionalLightBuffer");
             PointLightBuffer.SetDebugName("PointLightBuffer");
             SpotLightBuffer.SetDebugName("SpotLightBuffer");
@@ -111,7 +111,7 @@ namespace VECS
 
             AddEngineBuffer(ShaderProperties.CameraDataId, CameraDataBuffer);
 
-            AddEngineBuffer(ShaderProperties.CubeRelfectionProbesId, CubeRelfectionBuffer);
+            AddEngineBuffer(ShaderProperties.CubeReflectionProbesId, CubeReflectionBuffer);
 
             AddEngineBuffer(ShaderProperties.LightingInfoId, LightingInfoBuffer);
             AddEngineBuffer(ShaderProperties.DirectionalLightsBufferId, DirectionalLightBuffer);
@@ -122,8 +122,8 @@ namespace VECS
             AddEngineBuffer(ShaderProperties.DirShadowMatsId, DirectionalLightMatsBuffer);
             AddEngineBuffer(ShaderProperties.PLShadowMatsId, PointLightMatsBuffer);
             AddEngineBuffer(ShaderProperties.SLShadowMatsId, SpotLightMatsBuffer);
-            AddEngineBuffer(TetrahedronPointShadows.TetraHedronPLMatsId, TetrahedronPointLightMatsBuffer);
-            AddEngineBuffer(TetrahedronPointShadows.TetraHedronPLPlanesId, TetrahedronPointLightPlanesBuffer);
+            AddEngineBuffer(TetrahedronPointShadows.TetrahedronPLMatsId, TetrahedronPointLightMatsBuffer);
+            AddEngineBuffer(TetrahedronPointShadows.TetrahedronPLPlanesId, TetrahedronPointLightPlanesBuffer);
         }
 
         public static void UpdateCameras(EntityManager entityManager, int frameIndex)
@@ -185,7 +185,7 @@ namespace VECS
         public static void CleanUp()
         {
             CameraDataBuffer.Dispose();
-            CubeRelfectionBuffer.Dispose();
+            CubeReflectionBuffer.Dispose();
             DirectionalLightShadowBuffer.Dispose();
             LightingInfoBuffer.Dispose();
             DirectionalLightBuffer.Dispose();

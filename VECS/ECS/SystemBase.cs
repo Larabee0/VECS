@@ -1,12 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace VECS.ECS
 {
-    /// <summary>
-    /// Base system implemnetation not quite finished.
-    /// Updating behaviour is suppsed to be dependant on the Always update flag or if any of the queries in the last have entities.
-    /// </summary>
     public class SystemBase
     {
         internal static int systemIdAllocator;

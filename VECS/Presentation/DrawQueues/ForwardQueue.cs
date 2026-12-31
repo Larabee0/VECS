@@ -17,7 +17,7 @@ namespace VECS
 
         private void OnMaterialAdded(Material newMaterial)
         {
-            if (newMaterial.Pipeline.PipelineType != PipelineType.Forward) return;
+            if (newMaterial.Pipeline.PipelineType != GrahicsPipelineType.Forward) return;
             ForwardMats.Add(newMaterial.CombinedHash);
         }
 

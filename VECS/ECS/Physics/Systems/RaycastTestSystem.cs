@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Numerics;
-using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 
@@ -32,26 +31,26 @@ namespace VECS.ECS.Physics
                 RaycastInput rayCast = CameraUtilities.ScreenPointToRay(cameraLTW.Value, camera, mousePosition);
                 var worldPoint = CameraUtilities.ScreenToWorldPoint(cameraLTW.Value, camera, mousePosition);
 
-                DebugDrawer.DrawLine(worldPoint, Vector3.Zero, new Vector4(1, 0, 1, 1).ToVkColor());
+                DebugDrawer.DrawLine(worldPoint, Vector3.Zero, new Vector4(1, 0, 1, 1).ToVkColour());
 
                 bool input = InputManager.Instance.GetMouseButtonUp(0);
                 rayCast.MaxDst = 100f;
                 rayCast.Direction = Vector3.UnitZ;
-                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 0, 1, 1).ToVkColor());
+                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 0, 1, 1).ToVkColour());
                 rayCast.Origin = new(-1, 4f, -20);
-                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 1, 0, 1).ToVkColor());
+                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 1, 0, 1).ToVkColour());
                 if (input && World.Simulation.Raycast(rayCast, out RaycastHit hit))
                 {
                     Console.WriteLine(hit.Collidable.BodyHandle.Value.ToString());
                 }
                 rayCast.Origin = new(1, 4f, -20);
-                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 1, 1, 1).ToVkColor());
+                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(0, 1, 1, 1).ToVkColour());
                 if (input && World.Simulation.Raycast(rayCast, out hit))
                 {
                     Console.WriteLine(hit.Collidable.BodyHandle.Value.ToString());
                 }
                 rayCast.Origin = new(0, 1.5f, -20);
-                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(1, 1, 0, 1).ToVkColor());
+                DebugDrawer.DrawLine(rayCast.Origin, rayCast.RayEnd, new Vector4(1, 1, 0, 1).ToVkColour());
                 if (input && World.Simulation.Raycast(rayCast, out hit))
                 {
                     Console.WriteLine(hit.Collidable.BodyHandle.Value.ToString());

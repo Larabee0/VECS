@@ -181,9 +181,9 @@ namespace VECS
 
                 if (!newMesh)
                 {
-                    var currnet = _materialIslands[key];
-                    currnet.Y++;
-                    _materialIslands[key] = currnet;
+                    var current = _materialIslands[key];
+                    current.Y++;
+                    _materialIslands[key] = current;
                 }
                 bool newRegion = _materialBufferRegions.TryAdd(frozenData.ColourHash, new(entityIndex, entityIndex));
                 if (!newRegion)
@@ -306,9 +306,9 @@ namespace VECS
 
             Array.Sort(_drawBatchExecuteOrder, (a, b) =>
             {
-                var AstageCount = AssetDataBase<GraphicsPipeline>.GetHashed(a).ShaderStageCount;
-                var BstageCount = AssetDataBase<GraphicsPipeline>.GetHashed(b).ShaderStageCount;
-                var compare = AstageCount.CompareTo(BstageCount);
+                var A_stageCount = AssetDataBase<GraphicsPipeline>.GetHashed(a).ShaderStageCount;
+                var B_stageCount = AssetDataBase<GraphicsPipeline>.GetHashed(b).ShaderStageCount;
+                var compare = A_stageCount.CompareTo(B_stageCount);
                 if (compare != 0) return compare;
                 return _drawBatches[a].Count.CompareTo(_drawBatches[b].Count);
             });
@@ -346,8 +346,8 @@ namespace VECS
                     var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(batch.Key);
                     if (!pipeline.IsMeshShader) continue;
                     
-                    bool setCommadRange = pipeline.LookUpProperty("taskCommands".GetShaderPropertyId(), out ShaderProperty propertyInfo);
-                    if (!setCommadRange) continue;
+                    bool setCommandRange = pipeline.LookUpProperty("taskCommands".GetShaderPropertyId(), out ShaderProperty propertyInfo);
+                    if (!setCommandRange) continue;
                     var cmds = _meshDrawCalls.AsSpan(batch.Value.StartIndex, batch.Value.Count);
                     duplicateVariants.Clear();
                     for (int i = 0; i < cmds.Length; i++)
@@ -471,7 +471,7 @@ namespace VECS
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Cull {AssetName} Queue");
 
-            FustrumCull.Cull(commandBuffer, Presenter.FrameIndex, cullData, (uint)_commandBufferOffset, (uint)_queueCount, indirectCmdBuffer, EngineBuffers.TryGetBuffer(ShaderProperties.BoundsBufferId));
+            FrustumCull.Cull(commandBuffer, Presenter.FrameIndex, cullData, (uint)_commandBufferOffset, (uint)_queueCount, indirectCmdBuffer, EngineBuffers.TryGetBuffer(ShaderProperties.BoundsBufferId));
 
             GraphicsDevice.EndLabelCmd(commandBuffer);
             return true;

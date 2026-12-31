@@ -95,12 +95,12 @@ namespace VECS.ECS.Presentation
             }
         }
 
-        private static Matrix4x4 UnityBasedReflected(Matrix4x4 maincamera, Matrix4x4 reflector)
+        private static Matrix4x4 UnityBasedReflected(Matrix4x4 mainCamera, Matrix4x4 reflector)
         {
             Matrix4x4.Invert(reflector, out var reflectorInverse);
 
-            var reflectedPosition = Vector3.Transform(maincamera.Translation, reflectorInverse);
-            var reflectedDirection = Vector3.Transform(maincamera.Translation + maincamera.Forward(), reflectorInverse);
+            var reflectedPosition = Vector3.Transform(mainCamera.Translation, reflectorInverse);
+            var reflectedDirection = Vector3.Transform(mainCamera.Translation + mainCamera.Forward(), reflectorInverse);
             Matrix4x4.Decompose(reflector, out _, out var reflectorRot, out _);
             var reflectorTransform = TransformExtensions.TRS(reflector.Translation, reflectorRot, -Vector3.One);
             reflectedPosition = Vector3.Transform(reflectedPosition, reflectorTransform);
@@ -135,11 +135,11 @@ namespace VECS.ECS.Presentation
 
         private static void ComputeFromMirroredReference(Matrix4x4 probe, Vector3 referencePlane)
         {
-            ComputeFrom(probe, referencePlane, Quaternion.Identity, out var proxyPosition, out var proxyRotation, out var referencePositionm, out var referenceRotationm, out var influenceToWorld);
+            ComputeFrom(probe, referencePlane, Quaternion.Identity, out var proxyPosition, out var proxyRotation, out var referencePositionM, out var referenceRotationM, out var influenceToWorld);
 
             var proxyMatrix = TransformExtensions.TRS(proxyPosition, proxyRotation,Vector3.One);
             var mirrorPosition = Vector3.Transform(Vector3.Zero, proxyMatrix);
-            var referenceRotation = TransformExtensions.QuaternionLookRotation(mirrorPosition - referencePositionm, Vector3.UnitY);
+            var referenceRotation = TransformExtensions.QuaternionLookRotation(mirrorPosition - referencePositionM, Vector3.UnitY);
         }
 
         private static void ComputeFrom(Matrix4x4 probe,Vector3 referencePlane, Quaternion referenceRotation, out Vector3 proxyPosition, out Quaternion proxyRotation, out Vector3 referencePosition, out Quaternion referenceRotationOut, out Matrix4x4 influenceToWorld)

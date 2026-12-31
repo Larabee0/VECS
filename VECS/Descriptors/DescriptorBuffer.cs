@@ -21,11 +21,11 @@ namespace VECS
         private readonly VkDescriptorSetLayout _setLayout;
 
         private uint _usageLength;
-        private uint _maxSats;
+        private uint _maxSets;
 
-        public uint MaxSets => _maxSats;
+        public uint MaxSets => _maxSets;
 
-        public uint AllocationSize => _alignedLayoutSize * _maxSats;
+        public uint AllocationSize => _alignedLayoutSize * _maxSets;
 
         public uint AlignedSize => _alignedLayoutSize;
         public bool[] HasDataBound => _hasDataBound;
@@ -72,7 +72,7 @@ namespace VECS
             }
 
             _descriptorBuffer = new(_alignedLayoutSize, (uint)maxSets, usageFlags, true, true, false);
-            _maxSats = _descriptorBuffer.UInstanceCount32;
+            _maxSets = _descriptorBuffer.UInstanceCount32;
 
         }
 
@@ -110,7 +110,7 @@ namespace VECS
             }
 
             _descriptorBuffer = new(_alignedLayoutSize, (uint)maxSets, usageFlags, true, true, false);
-            _maxSats = _descriptorBuffer.UInstanceCount32;
+            _maxSets = _descriptorBuffer.UInstanceCount32;
 
         }
 
@@ -132,7 +132,7 @@ namespace VECS
             {
                 _descriptorBuffer.SetDebugName(_debugName);
             }
-            _maxSats = _descriptorBuffer.UInstanceCount32;
+            _maxSets = _descriptorBuffer.UInstanceCount32;
             GPUBufferExtensions.EnqueueForDisposal(old);
         }
 
@@ -193,7 +193,7 @@ namespace VECS
         {
             // Debug.Assert(writeInfo.Binding < _bindingOffsets.Length, $"Check shader descriptor set binding indexes for set {writeInfo.Set}");
 
-            Debug.Assert(writeInfo.Set < _maxSats, $"Attempting to set {writeInfo.Set} which is beyond current max sets {_maxSats}!");
+            Debug.Assert(writeInfo.Set < _maxSets, $"Attempting to set {writeInfo.Set} which is beyond current max sets {_maxSets}!");
 
             // align for set index;
             // then align for binding index
@@ -278,7 +278,7 @@ namespace VECS
         public void SetUsageLength(uint length)
         {
             _usageLength = Math.Max(1,length);
-            if(length > _maxSats)
+            if(length > _maxSets)
             {
                 ReAllocate(length);
             }

@@ -135,9 +135,9 @@ namespace VECS.UI
             item.Content = children;
 
             _inspectorStackPanel.Children.Add(item);
-            var arcehtypeId = entityManager.ComputeArchetypeHash(selectedEntity);
+            var archetypeId = entityManager.ComputeArchetypeHash(selectedEntity);
 
-            var componentIds = entityManager._archetypeIdsToComponentIds[arcehtypeId];
+            var componentIds = entityManager._archetypeIdsToComponentIds[archetypeId];
             Stopwatch stopwatch = Stopwatch.StartNew();
             foreach(var componentId in componentIds)
             {

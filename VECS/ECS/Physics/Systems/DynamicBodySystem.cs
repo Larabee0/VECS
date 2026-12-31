@@ -1,9 +1,6 @@
 ﻿using BepuPhysics;
 using BepuPhysics.Collidables;
-using System;
 using System.Numerics;
-using VECS.ECS;
-using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
 
 namespace VECS.ECS.Physics
@@ -50,7 +47,7 @@ namespace VECS.ECS.Physics
                     var shape = World.Simulation.Simulation.Shapes.GetShape<Box>(desc.Value.Collidable.Shape.Index);
                     var ltw = LocalToWorldSystem.ComputeLocalTRS(entityManager, e);
                     Matrix4x4.Decompose(ltw, out _, out var orientation, out var translation);
-                    DebugDrawer.DrawWireCube(translation, new(shape.Width, shape.Height, shape.Length), orientation, new Vector4(0, 0, 1, 1).ToVkColor());
+                    DebugDrawer.DrawWireCube(translation, new(shape.Width, shape.Height, shape.Length), orientation, new Vector4(0, 0, 1, 1).ToVkColour());
                 });
             }
             UpdateDynamics(entityManager);

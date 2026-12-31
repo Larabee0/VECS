@@ -2,18 +2,17 @@
 using BepuPhysics.Collidables;
 using BepuPhysics.CollisionDetection;
 using BepuPhysics.Constraints;
-using System;
 using System.Runtime.CompilerServices;
 
 namespace VECS.ECS.Physics
 {
-    public struct NarrowPhaseCallsbacks : INarrowPhaseCallbacks
+    public struct NarrowPhaseCallBacks : INarrowPhaseCallbacks
     {
         public SpringSettings ContactSpringiness;
         public float MaximumRecoveryVelocity;
         public float FrictionCoefficient;
 
-        public NarrowPhaseCallsbacks(PhysicsSettings settings)
+        public NarrowPhaseCallBacks(PhysicsSettings settings)
         {
             ContactSpringiness = settings.SpringSettings;
             MaximumRecoveryVelocity = settings.MaximumRecoveryVelocity;

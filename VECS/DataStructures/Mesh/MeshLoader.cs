@@ -2,7 +2,9 @@
 //#define MULTI_THREADED_MESH_FILL
 
 using Assimp;
+#if AssimpLogging
 using Assimp.Unmanaged;
+#endif
 using Mikktspace.NET;
 using System;
 using System.Collections.Generic;
@@ -49,7 +51,7 @@ namespace VECS
         public string MaskTexture;
         public Vector4 DiffuseColour;
         public List<int> appliesTo = [];
-        public bool TrasnparencyHint;
+        public bool TransparencyHint;
         public bool AlphaClipping;
 
         public TextureInfo[] TextureInfos =>
@@ -85,7 +87,7 @@ namespace VECS
 
             if (mat.HasColorTransparent)
             {
-                TrasnparencyHint = true;
+                TransparencyHint = true;
             }
 
             DiffuseColour = mat.ColorDiffuse;
@@ -105,7 +107,7 @@ namespace VECS
             {
                 NormalTexture = null;
             }
-            AOTexture = Path.Combine(TextureLoader.DefaultTexturePath, meshFileName, Path.GetFileName(template.AmbientOcculsion));
+            AOTexture = Path.Combine(TextureLoader.DefaultTexturePath, meshFileName, Path.GetFileName(template.AmbientOcclusion));
             if (!File.Exists(AOTexture))
             {
                 AOTexture = null;
@@ -142,7 +144,7 @@ namespace VECS
     public class MaterialTemplate
     {
         public string Name { get; set; }
-        public string AmbientOcculsion { get; set; }
+        public string AmbientOcclusion { get; set; }
         public string Curvature { get; set; }
         public string Diffuse { get; set; }
         public string Height { get; set; }
@@ -267,21 +269,21 @@ namespace VECS
                 // calculate tangents
                 var context = new MikktspaceContext(mesh.FaceCount,
                     face => 3,
-                    (int face, int vertex, out float x, out float y, out float z) =>
+                    (face, vertex, out x, out y, out z) =>
                     {
                         var vert = mesh.Vertices[indices[vertex + (face * 3)]];
                         x = vert.X;
                         y = vert.Y;
                         z = vert.Z;
                     },
-                    (int face, int vertex, out float x, out float y, out float z) =>
+                    (face, vertex, out x, out y, out z) =>
                     {
                         var norm = mesh.Normals[indices[vertex + (face * 3)]];
                         x = norm.X;
                         y = norm.Y;
                         z = norm.Z;
                     },
-                    (int face, int vertex, out float u, out float v) =>
+                    (face, vertex, out u, out v) =>
                     {
                         var norm = mesh.TextureCoordinateChannels[0][indices[vertex + (face * 3)]];
                         u = norm.X;
@@ -341,7 +343,7 @@ namespace VECS
 
             _texturesPreLoaded = true;
             sw.Stop();
-            Console.WriteLine("[MeshLoader] {1} Texures loaded in {0}ms for model pre-loading", sw.ElapsedMilliseconds, textures.Count);
+            Console.WriteLine("[MeshLoader] {1} Textures loaded in {0}ms for model pre-loading", sw.ElapsedMilliseconds, textures.Count);
         }
 
         private static void WaitPreLoad()
@@ -551,7 +553,7 @@ namespace VECS
             Stopwatch sw = Stopwatch.StartNew();
 
 #if MULTI_THREADED_MESH_FILL
-            Application.ParallelFor(scene.MeshCount, (i) =>
+            Application.ParallelForWaitNow(scene.MeshCount, (i) =>
             {
                 AssetDataBase<DirectSubMesh>.Rename(sceneMeshes[i], directMeshName + "." + scene.Meshes[i].Name);
                 FillSubMesh(sceneMeshes[i], scene.Meshes[i]);
@@ -631,7 +633,7 @@ namespace VECS
 
 
             int offset = 0;
-            var dstIndices = dstMesh.Indicies;
+            var dstIndices = dstMesh.Indices;
             for (int i = 0; i < srcMesh.FaceCount; i++)
             {
                 var face = srcMesh.Faces[i];
@@ -654,21 +656,21 @@ namespace VECS
                 // calculate tangents
                 var context = new MikktspaceContext(srcMesh.FaceCount,
                     face => 3,
-                    (int face, int vertex, out float x, out float y, out float z) =>
+                    (face, vertex, out x, out y, out z) =>
                     {
                         var vert = srcVertices[(int)indices[vertex + (face * 3)]];
                         x = vert.X;
                         y = vert.Y;
                         z = vert.Z;
                     },
-                    (int face, int vertex, out float x, out float y, out float z) =>
+                    (face, vertex, out x, out y, out z) =>
                     {
                         var norm = srcNormals[(int)indices[vertex + (face * 3)]];
                         x = norm.X;
                         y = norm.Y;
                         z = norm.Z;
                     },
-                    (int face, int vertex, out float u, out float v) =>
+                    (face, vertex, out u, out v) =>
                     {
                         var norm = srcUV0[(int)indices[vertex + (face * 3)]];
                         u = norm.X;

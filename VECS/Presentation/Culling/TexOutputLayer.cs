@@ -15,5 +15,4 @@ namespace VECS
         All = One | two | Three | Four | Five | Six
 
     }
-
 }

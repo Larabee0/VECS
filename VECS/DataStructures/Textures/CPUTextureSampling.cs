@@ -25,7 +25,7 @@ namespace VECS
             var res = texture.GetMipResolution(mipLevel);            
             var pixels = texture.GetPixels(mipLevel);
             fixed(Colour* pPixels = &pixels[0])
-                return BillinearInterPolation(pPixels, u, v, (int)res.width, (int)res.height);
+                return BilinearInterpolation(pPixels, u, v, (int)res.width, (int)res.height);
         }
 
         public unsafe static Colour[] GetPixels(this Texture2D texture, int mipLevel = 0)
@@ -43,28 +43,28 @@ namespace VECS
             Colour[] managedColours = new Colour[mipLevelPixelCount];
             if (texture.BufferInstanceSize == sizeof(Colour))
             {
-                Debug.Assert(mipLevelByteCount % sizeof(Colour) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisble by size of Colour ({sizeof(Colour)})");
+                Debug.Assert(mipLevelByteCount % sizeof(Colour) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisible by size of Colour ({sizeof(Colour)})");
                 var span = new Span<Colour>(offsetPtr, mipLevelPixelCount);
                 span.CopyTo(managedColours);
             }
             else if (texture.BufferInstanceSize == sizeof(Vector4))
             {
-                Debug.Assert(mipLevelByteCount % sizeof(Vector4) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisble by size of Vector4 (Linear RGB) ({sizeof(Vector4)})");
+                Debug.Assert(mipLevelByteCount % sizeof(Vector4) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisible by size of Vector4 (Linear RGB) ({sizeof(Vector4)})");
                 var span = new Span<Vector4>(offsetPtr, mipLevelPixelCount);
 
                 for (int i = 0; i < mipLevelPixelCount; i++)
                 {
-                    managedColours[i] = span[i].ToVkColor();
+                    managedColours[i] = span[i].ToVkColour();
                 }
             }
             else
             {
-                throw new NotImplementedException("Currnetly non-RGBA colours and colours that aren't 32-bit/64-bit colours aren't native supported, use direct ptr");
+                throw new NotImplementedException("Currently non-RGBA colours and colours that aren't 32-bit/64-bit colours aren't native supported, use direct ptr");
                 // var componentCount = Vulkan.ComponentCount(_imageFormat);
 
                 // if (componentCount > 4)
                 // {
-                //     throw new NotImplementedException("Formats with more than 4 components are not currently supported in vecs for conversation to the Colour type, please use the underlying memory pointer instead!");
+                //     throw new NotImplementedException("Formats with more than 4 components are not currently supported in VECS for conversation to the Colour type, please use the underlying memory pointer instead!");
                 // }
 
                 // var packing = Vulkan.Packed(_imageFormat);
@@ -105,13 +105,13 @@ namespace VECS
             var offsetPtr = IntPtr.Add(new IntPtr(texture._hostBuffer.HostPtr), mipLevelMemoryOffset).ToPointer();
             if (texture.BufferInstanceSize == sizeof(Colour))
             {
-                Debug.Assert(mipLevelByteCount % sizeof(Colour) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisble by size of Colour ({sizeof(Colour)})");
+                Debug.Assert(mipLevelByteCount % sizeof(Colour) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisible by size of Colour ({sizeof(Colour)})");
                 var span = new Span<Colour>(offsetPtr, mipLevelPixelCount);
                 pixels.CopyTo(span);
             }
             else if (texture.BufferInstanceSize == sizeof(Vector4))
             {
-                Debug.Assert(mipLevelByteCount % sizeof(Vector4) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisble by size of Vector4 (Linear RGB) ({sizeof(Vector4)})");
+                Debug.Assert(mipLevelByteCount % sizeof(Vector4) == 0, $"Critical Memory error! MipMapLevel size is {mipLevelByteCount} which is not divisible by size of Vector4 (Linear RGB) ({sizeof(Vector4)})");
                 var span = new Span<Vector4>(offsetPtr, mipLevelPixelCount);
 
                 for (int i = 0; i < mipLevelPixelCount && i < pixels.Length; i++)
@@ -121,11 +121,11 @@ namespace VECS
             }
             else
             {
-                throw new NotImplementedException("Currnetly non-RGBA colours and colours that aren't 32-bit/64-bit colours aren't native supported, use direct ptr");
+                throw new NotImplementedException("Currently non-RGBA colours and colours that aren't 32-bit/64-bit colours aren't native supported, use direct ptr");
             }
         }
 
-        public static unsafe Colour BillinearInterPolation(Colour* pixels, float u, float v, int w, int h)
+        public static unsafe Colour BilinearInterpolation(Colour* pixels, float u, float v, int w, int h)
         {
             u = u > 0 ? u % 1 : 1 + (u % 1);
             v = v > 0 ? v % 1 : 1 + (v % 1);
@@ -167,7 +167,7 @@ namespace VECS
                     filteredPixel += pixels[index].ToColour() * p;
                 }
             }
-            return filteredPixel.ToVkColor();
+            return filteredPixel.ToVkColour();
         }
     }
 }

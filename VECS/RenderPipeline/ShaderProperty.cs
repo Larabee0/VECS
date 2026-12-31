@@ -44,7 +44,7 @@ namespace VECS
 
         public static readonly int DepthPyramidId = "depthPyramid".GetShaderPropertyId();
 
-        public static readonly int CubeRelfectionProbesId = "reflectionProbes".GetShaderPropertyId();
+        public static readonly int CubeReflectionProbesId = "reflectionProbes".GetShaderPropertyId();
         public static readonly int CameraIndex_PushConstantId = "cameraIndex".GetShaderPropertyId();
 
         public static readonly int TexelSize_PushConstantId = "texelSize".GetShaderPropertyId();
@@ -129,7 +129,7 @@ namespace VECS
             hash += hash << 3;
             hash ^= hash >> 11;
             hash += hash << 15;
-            return NumericsExtensions.Asint(hash);
+            return NumericsExtensions.As_int(hash);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

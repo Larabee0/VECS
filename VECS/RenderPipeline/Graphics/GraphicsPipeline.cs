@@ -4,13 +4,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Threading;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 
 namespace VECS
 {
-    public enum PipelineType
+    public enum GrahicsPipelineType
     {
         Unknown = 0,
 
@@ -25,7 +24,7 @@ namespace VECS
 
     public partial class GraphicsPipeline : Pipeline
     {
-        private PipelineType _pipelineType;
+        private GrahicsPipelineType _pipelineType;
         private readonly static PipelineCommandBufferState _lastBoundGraphicsPipeline = new();
         private GraphicsPipelineDefinition _definition;
         private GraphicsPipelineConfigInfo _graphicsPipelineConfigInfo;
@@ -53,7 +52,7 @@ namespace VECS
         public Vector3UInt MeshShaderWorkGroupSizes => _meshShaderWorkGroupSizes;
         public bool IsMeshShader => _meshShaderDescriptorSetIndex != -1;
 
-        public PipelineType PipelineType => _pipelineType;
+        public GrahicsPipelineType PipelineType => _pipelineType;
 
         public VkCullModeFlags DefaultCullMode => _graphicsPipelineConfigInfo.rasterizationInfo.cullMode;
 
@@ -288,7 +287,7 @@ namespace VECS
             var ptr = GetStorageBuffer(propertyInfo);
             if (ptr != null)
             {
-                Debug.Assert(propertyInfo.BindingInfo.BufferSize == sizeof(T), $"(MaterialV2.GetStorageBuffer) Property {propertyInfo.BindingInfo.Name} with size {propertyInfo.BindingInfo.BufferSize} has mismatched sized wtih target buffer type {typeof(T).Name}");
+                Debug.Assert(propertyInfo.BindingInfo.BufferSize == sizeof(T), $"(MaterialV2.GetStorageBuffer) Property {propertyInfo.BindingInfo.Name} with size {propertyInfo.BindingInfo.BufferSize} has mismatched sized with target buffer type {typeof(T).Name}");
                 return new(ptr, (int)DEFAULT_STORAGE_BUFFER_COUNT);
             }
             return null;
@@ -564,7 +563,7 @@ namespace VECS
 
         /// <summary>
         /// Should only be used for change in graphics pipeline config
-        /// Changes in shaders requires alot more complexity
+        /// Changes in shaders requires a lot more complexity
         /// </summary>
         /// <returns></returns>
         public override VkPipeline Recreate()
@@ -651,7 +650,7 @@ namespace VECS
                 }
             }
 
-            // remapping for textures and storage buffer regions doesnt work bc lookuprpoperty will return false for global properties
+            // remapping for textures and storage buffer regions doesn't work bc lookupProperty will return false for global properties
             // it needs complete remap even for global properties
 
             foreach (var oldProperty in oldShaderProperties)

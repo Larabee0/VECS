@@ -96,7 +96,7 @@ namespace VECS.UI
         public static object InspectorTargetObj = null;
         public static Action InspectorTargetObjUpdated;
 
-        public static FieldHierarhcy GetTypeFields(Type targetType)
+        public static FieldHierarchy GetTypeFields(Type targetType)
         {
             var hierarchy = GetTypeFields(targetType, null, null);
 
@@ -107,7 +107,7 @@ namespace VECS.UI
             return hierarchy;
         }
 
-        private static void ExtractBindingPath(FieldHierarhcy hierarchy, List<FieldInfo> bindingPath, ref List<List<FieldInfo>> bindingPaths)
+        private static void ExtractBindingPath(FieldHierarchy hierarchy, List<FieldInfo> bindingPath, ref List<List<FieldInfo>> bindingPaths)
         {
             for (int i = 0; i < hierarchy.Order.Count; i++)
             {
@@ -131,9 +131,9 @@ namespace VECS.UI
             }
         }
 
-        private static FieldHierarhcy GetTypeFields(Type targetType, FieldInfo targetSrc, List<FieldHierarhcy> hierarchy)
+        private static FieldHierarchy GetTypeFields(Type targetType, FieldInfo targetSrc, List<FieldHierarchy> hierarchy)
         {
-            FieldHierarhcy main = new()
+            FieldHierarchy main = new()
             {
               Target = targetType,
               TargetSrc = targetSrc
@@ -164,16 +164,16 @@ namespace VECS.UI
         }
         private static bool _treeConstruction = false;
         public static uint SelectedEntity;
-        public static Expander ConstructTree(FieldHierarhcy hierarhcy, List<FieldInfo> bindingPath)
+        public static Expander ConstructTree(FieldHierarchy hierarchy, List<FieldInfo> bindingPath)
         {
             _treeConstruction = true;
             Expander expander = new()
             {
-                Header = hierarhcy.Target.Name,
-                IsExpanded = hierarhcy.Order.Count > 0,
-                IsEnabled = hierarhcy.Order.Count > 0
+                Header = hierarchy.Target.Name,
+                IsExpanded = hierarchy.Order.Count > 0,
+                IsEnabled = hierarchy.Order.Count > 0
             };
-            if(hierarhcy.Target.IsAssignableTo(typeof( IComponent)))
+            if(hierarchy.Target.IsAssignableTo(typeof( IComponent)))
             {
                 expander.Header = $"{expander.Header} : IComponent";
             }
@@ -181,13 +181,13 @@ namespace VECS.UI
             StackPanel childContainer = new();
             expander.Content = childContainer;
 
-            for (int i = 0; i < hierarhcy.Order.Count; i++)
+            for (int i = 0; i < hierarchy.Order.Count; i++)
             {
-                var orderIndices = hierarhcy.Order[i];
-                bindingPath = hierarhcy.BindingPaths != null ? hierarhcy.BindingPaths[i] : bindingPath;
+                var orderIndices = hierarchy.Order[i];
+                bindingPath = hierarchy.BindingPaths != null ? hierarchy.BindingPaths[i] : bindingPath;
                 if(orderIndices.X == 0)
                 {
-                    FieldInfo typeToBuild = hierarhcy.Types[orderIndices.Y];
+                    FieldInfo typeToBuild = hierarchy.Types[orderIndices.Y];
                     bool readonlyAttribute = typeToBuild.GetCustomAttribute(typeof(ReadOnlyInspectorAttribute)) == null;
                     FrameworkElement instance;
                     if (typeToBuild.FieldType.IsEnum)
@@ -218,7 +218,7 @@ namespace VECS.UI
                 }
                 else
                 {
-                    childContainer.Children.Add(ConstructTree(hierarhcy.Children[orderIndices.Y], bindingPath));
+                    childContainer.Children.Add(ConstructTree(hierarchy.Children[orderIndices.Y], bindingPath));
                     _treeConstruction = true;
                 }
             }
@@ -328,7 +328,7 @@ namespace VECS.UI
         {
             if (s == null) return;
             var bindingPath = ((IEditorField)s).LocalBindingPath;
-            // the event raised by textbox.textchanged has the new value as accessed directly from textbox.text
+            // the event raised by textbox.text changed has the new value as accessed directly from textbox.text
             // accessing textbox.text from anywhere also has the new value - its not exclusively the event
             // hover, vector3field._valueX does not update until keyboard focus lost
             if (bindingPath[0].ReflectedType.IsAssignableTo(typeof(IComponent)))
@@ -395,7 +395,7 @@ namespace VECS.UI
 
         private static object SetValueArray(object s, List<FieldInfo> bindingPath, object instance)
         {
-            FieldHierarhcy elementHierarchy = null;
+            FieldHierarchy elementHierarchy = null;
             var elementType = bindingPath[0].FieldType.GetElementType();
             if (!BaseFieldTypesSet.Contains(elementType) && !elementType.IsEnum)
             {
@@ -486,11 +486,11 @@ namespace VECS.UI
             UpdateValues(entityManager, tree, GetTypeFields(type), componentId, entity);
         }
 
-        public static void UpdateValues(EntityManager entityManager, Expander tree, FieldHierarhcy hierarhcy, int componentId, Entity entity)
+        public static void UpdateValues(EntityManager entityManager, Expander tree, FieldHierarchy hierarchy, int componentId, Entity entity)
         {
             IComponent component = entityManager.GetComponent(entity, componentId);
 
-            UpdateValues(component, tree, hierarhcy);
+            UpdateValues(component, tree, hierarchy);
         }
 
         public static void UpdateValues(object valueSrc, Expander expander)
@@ -500,39 +500,39 @@ namespace VECS.UI
             UpdateValues(valueSrc, expander, GetTypeFields(type));
         }
 
-        public static void UpdateValues(object valueSrc, Expander tree, FieldHierarhcy hierarhcy)
+        public static void UpdateValues(object valueSrc, Expander tree, FieldHierarchy hierarchy)
         {
-            for (int i = 0; i < hierarhcy.Order.Count; i++)
+            for (int i = 0; i < hierarchy.Order.Count; i++)
             {
-                var orderIndices = hierarhcy.Order[i];
+                var orderIndices = hierarchy.Order[i];
 
                 if (orderIndices.X == 0)
                 {
-                    UpdateValues((FrameworkElement)((StackPanel)tree.Content).Children[i], hierarhcy.Types[orderIndices.Y].GetValue(valueSrc));
+                    UpdateValues((FrameworkElement)((StackPanel)tree.Content).Children[i], hierarchy.Types[orderIndices.Y].GetValue(valueSrc));
                 }
                 else
                 {
-                    var child = hierarhcy.Children[orderIndices.Y];
+                    var child = hierarchy.Children[orderIndices.Y];
                     UpdateValues(child, (Expander)((StackPanel)tree.Content).Children[i], child.TargetSrc.GetValue(valueSrc));
                 }
             }
         }
 
 
-        private static void UpdateValues(FieldHierarhcy hierarhcy, Expander node, object instance)
+        private static void UpdateValues(FieldHierarchy hierarchy, Expander node, object instance)
         {
             
-            for (int i = 0; i < hierarhcy.Order.Count; i++)
+            for (int i = 0; i < hierarchy.Order.Count; i++)
             {
-                var orderIndices = hierarhcy.Order[i];
+                var orderIndices = hierarchy.Order[i];
                 
                 if(orderIndices.X == 0)
                 {
-                    UpdateValues((FrameworkElement)((StackPanel)node.Content).Children[i], hierarhcy.Types[orderIndices.Y].GetValue(instance));
+                    UpdateValues((FrameworkElement)((StackPanel)node.Content).Children[i], hierarchy.Types[orderIndices.Y].GetValue(instance));
                 }
                 else
                 {
-                    var child = hierarhcy.Children[orderIndices.Y];
+                    var child = hierarchy.Children[orderIndices.Y];
                     UpdateValues(child,(Expander)((StackPanel)node.Content).Children[i], child.TargetSrc.GetValue(instance));
                 }
             }
@@ -564,7 +564,7 @@ namespace VECS.UI
                 var childCount = arrayStackPanel.Children.Count;
                 var localBindingPath = (List<FieldInfo>)arrayStackPanel.Tag;
                 var elementType = vType.GetElementType();
-                FieldHierarhcy elementHierarchy = null;
+                FieldHierarchy elementHierarchy = null;
                 if (!BaseFieldTypesSet.Contains(elementType) && !elementType.IsEnum && !elementType.IsSubclassOf(typeof(Asset)))
                 {
                     elementHierarchy = GetTypeFields(elementType);
@@ -645,11 +645,11 @@ namespace VECS.UI
 
     }
 
-    public class FieldHierarhcy
+    public class FieldHierarchy
     {
         public Type Target;
         public FieldInfo TargetSrc;
-        public List<FieldHierarhcy> Children = [];
+        public List<FieldHierarchy> Children = [];
         public List<FieldInfo> Types = [];
 
         public List<Vector2Int> Order = [];

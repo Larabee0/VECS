@@ -5,7 +5,7 @@ namespace VECS.LowLevel
 {
     public struct DeviceInfo : IComparable
     {
-        public ulong AvaliableMemory;
+        public ulong AvailableMemory;
         public VkPhysicalDevice Device;
 
         public DeviceInfo(VkPhysicalDevice device)
@@ -15,7 +15,7 @@ namespace VECS.LowLevel
             for (int i = 0; i < properties.memoryHeapCount; i++)
             {
                 var heap = properties.memoryHeaps[i];
-                AvaliableMemory += heap.size;
+                AvailableMemory += heap.size;
             }
         }
 
@@ -23,7 +23,7 @@ namespace VECS.LowLevel
         {
             if (obj is DeviceInfo other)
             {
-                return other.AvaliableMemory.CompareTo(AvaliableMemory);
+                return other.AvailableMemory.CompareTo(AvailableMemory);
             }
             throw new ArgumentException($"Object is not a {typeof(DeviceInfo)}");
         }

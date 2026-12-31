@@ -1,5 +1,4 @@
-﻿using BepuUtilities.Memory;
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -11,7 +10,7 @@ namespace VECS
     public class SwapChainBuffer : IDisposable
     {
         protected GPUBuffer[] _buffers = new GPUBuffer[SwapChain.MAX_CONCURRENT_FRAMES];
-        internal bool[] _diryBuffers = new bool[SwapChain.MAX_CONCURRENT_FRAMES];
+        internal bool[] _dirtyBuffers = new bool[SwapChain.MAX_CONCURRENT_FRAMES];
         protected ulong _instanceCount;
         protected ulong _instanceSize;
         protected ulong _hostAlignment;
@@ -20,13 +19,13 @@ namespace VECS
         protected bool _hasHostBuffer;
         protected VkBufferUsageFlags _usageFlags;
 
-        protected readonly bool _alisedGPUBuffer = false;
+        protected readonly bool _aliasedGPUBuffer = false;
         protected bool _disposed;
         internal unsafe void* _hostPtr;
 
         protected ulong _usedInstanceCount;
 
-        public bool AlisedGPUBuffer => _alisedGPUBuffer;
+        public bool AliasedGPUBuffer => _aliasedGPUBuffer;
         public bool IsDisposed => _disposed;
 
         public ulong VkBufferSize => _vkBufferSize;
@@ -48,7 +47,7 @@ namespace VECS
             get
             {
                 int frameIndex = Presenter.FrameIndex;
-                // if (_CPUAccessible && _hasHostBuffer && _diryBuffers[frameIndex] && HostPtrValid)
+                // if (_CPUAccessible && _hasHostBuffer && _dirtyBuffers[frameIndex] && HostPtrValid)
                 // {
                 //     this.WriteFromHostToBuffer(frameIndex);
                 // }
@@ -137,7 +136,7 @@ namespace VECS
 
         private unsafe SwapChainBuffer(GPUBuffer gpuBuffer)
         {
-            _alisedGPUBuffer = true;
+            _aliasedGPUBuffer = true;
             _instanceSize = gpuBuffer.InstanceSize;
             _instanceCount = gpuBuffer.UInstanceCount;
             _hostAlignment = gpuBuffer.HostAlignment;
@@ -200,7 +199,7 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetBuffersDirty(bool dirty)
         {
-            Array.Fill(_diryBuffers, dirty);
+            Array.Fill(_dirtyBuffers, dirty);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -211,7 +210,7 @@ namespace VECS
 
         public virtual unsafe void Realloc(ulong newInstanceCount)
         {
-            if (AlisedGPUBuffer)
+            if (AliasedGPUBuffer)
             {
                 _instanceCount = newInstanceCount;
                 _buffers[0] = new(newInstanceCount, _instanceSize, _usageFlags, _CPUAccessible, false, false);
@@ -272,7 +271,7 @@ namespace VECS
 #if DEBUG
             if (sizeof(T) != InstanceSize32)
             {
-                Debug.Assert(sizeof(T) == InstanceSize32, $"Type T: {value.GetType().Name} does has instance size of {sizeof(T)}, but swapchain buffer expects instance size of {InstanceSize32}");
+                Debug.Assert(sizeof(T) == InstanceSize32, $"Type T: {value.GetType().Name} does has instance size of {sizeof(T)}, but SwapChain buffer expects instance size of {InstanceSize32}");
             }
 #endif
             var offsetPtr = (byte*)_hostPtr +(hostBufferIndex * InstanceSize32);
@@ -284,7 +283,7 @@ namespace VECS
 
             if (_disposed) return;
 
-            if (AlisedGPUBuffer)
+            if (AliasedGPUBuffer)
             {
                 _disposed = true;
                 return;
@@ -306,7 +305,7 @@ namespace VECS
         private void DisposeGPUBuffers()
         {
 
-            if (AlisedGPUBuffer)
+            if (AliasedGPUBuffer)
             {
                 _disposed = true;
                 return;
@@ -348,7 +347,7 @@ namespace VECS
                     _buffers = _buffers,
                     _hasHostBuffer = _hasHostBuffer,
                     _hostPtr = _hostPtr,
-                    _diryBuffers = _diryBuffers,
+                    _dirtyBuffers = _dirtyBuffers,
                     _instanceCount = _instanceCount,
                     _instanceSize = _instanceSize,
                     _usageFlags = _usageFlags,
@@ -358,7 +357,7 @@ namespace VECS
                 _disposed = true;
                 _buffers = null;
                 _hostPtr = null;
-                _diryBuffers = null;
+                _dirtyBuffers = null;
 
 
                 return swp;

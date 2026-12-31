@@ -22,7 +22,7 @@ namespace VECS.Threading
 
 
     /// <summary>
-    /// This is a crude threadsafe reentrant IThreadDispatcher for bepu. it uses a slightly modified BepuUtilities ThreadDispatcher which is non-reentrant 
+    /// This is a crude thread safe re entrant IThreadDispatcher for bepu. it uses a slightly modified BepuUtilities ThreadDispatcher which is non-re entrant 
     /// WorkerScheduler controls access to the ThreadDispatcher using AutoResetEvents and a concurrent queue to allow multiple threads to queue up work for the ThreadDispatcher
     /// The WorkerScheduler thread waits for a trigger signal when the queue is empty, once triggered it will execute the queued work synchronously until the queue is empty
     /// 
@@ -31,19 +31,19 @@ namespace VECS.Threading
     /// </summary>
     public class WorkerScheduler : BepuUtilities.IThreadDispatcher, IDisposable
     {
-        public const int DEFAULT_WAIT_TIMEOUT = 60000; // 60000 Milieseconds == 60 seconds
+        public const int DEFAULT_WAIT_TIMEOUT = 60000; // 60000 Milliseconds == 60 seconds
 
         private class WorkUnit
         {
             public int MaximumWorkerCount;
             public Action<int> WorkerBody;
-            public AutoResetEvent CallbackUnblock;
+            public AutoResetEvent CallBackUnblock;
 
-            public WorkUnit(int maximumWorkerCount, Action<int> workerBody,  AutoResetEvent callbackUnblock)
+            public WorkUnit(int maximumWorkerCount, Action<int> workerBody,  AutoResetEvent callBackUnblock)
             {
                 MaximumWorkerCount = maximumWorkerCount;
                 WorkerBody = workerBody;
-                CallbackUnblock = callbackUnblock;
+                CallBackUnblock = callBackUnblock;
             }
         }
 
@@ -52,10 +52,10 @@ namespace VECS.Threading
         private readonly CancellationTokenSource _schedulerCancel;
 
         private readonly ConcurrentQueue<WorkUnit> _workToSchedule = new();
-        private readonly ConcurrentDictionary<int, AutoResetEvent> _callbackCache = new();
+        private readonly ConcurrentDictionary<int, AutoResetEvent> _callBackCache = new();
 
         private readonly AutoResetEvent _trigger = new(false);
-        private BufferPool _mainThreadBufferPool = new();
+        private readonly BufferPool _mainThreadBufferPool = new();
         private readonly ThreadDispatcher _threadDispatcher;
         public int ThreadCount => _threadDispatcher.ThreadCount;
 
@@ -78,11 +78,11 @@ namespace VECS.Threading
             _trigger.Set();
             _workerSchedulerThread.Join();
             _trigger.Dispose();
-            foreach (var item in _callbackCache)
+            foreach (var item in _callBackCache)
             {
                 item.Value.Dispose();
             }
-            _callbackCache.Clear();
+            _callBackCache.Clear();
             _threadDispatcher.Dispose();
 
             _mainThreadBufferPool.Clear();
@@ -100,7 +100,7 @@ namespace VECS.Threading
                     continue;
                 }
                 _threadDispatcher.DispatchWorkers(workUnit.WorkerBody, workUnit.MaximumWorkerCount);
-                workUnit.CallbackUnblock.Set();
+                workUnit.CallBackUnblock.Set();
             }
         }
 
@@ -176,10 +176,10 @@ namespace VECS.Threading
             }
 #endif
 
-            if (!_callbackCache.TryGetValue(threadId, out var waiter))
+            if (!_callBackCache.TryGetValue(threadId, out var waiter))
             {
                 waiter = new(false);
-                _callbackCache.TryAdd(threadId, waiter);
+                _callBackCache.TryAdd(threadId, waiter);
             }
             else
             {
@@ -200,8 +200,8 @@ namespace VECS.Threading
 
     //
     // Summary:
-    //     Provides a BepuUtilities.IThreadDispatcher implementation. Not reentrant.
-    // added thread names & thread ids hashset for debugging
+    //     Provides a BepuUtilities.IThreadDispatcher implementation. Not re-entrant.
+    // added thread names & thread ids hash set for debugging
     public class ThreadDispatcher : BepuUtilities.IThreadDispatcher, IDisposable
     {
         private struct Worker
@@ -252,7 +252,7 @@ namespace VECS.Threading
                 {
                     Thread = new Thread(WorkerLoop) { 
                         IsBackground = true,
-                        Name = $"VECS Worker Thead: {i}"
+                        Name = $"VECS Worker Thread: {i}"
                     },
                     Signal = new AutoResetEvent(initialState: false)
                 };

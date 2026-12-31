@@ -12,9 +12,9 @@ namespace VECS.UI
         internal static void Init()
         {
 
-            Log.SetLogCallback(NoesisDriver.LoggerCallback);
+            Log.SetLogCallback(NoesisDriver.LoggerCallBack);
             
-            Error.SetUnhandledCallback(NoesisDriver.ErrorCallback);
+            Error.SetUnhandledCallback(NoesisDriver.ErrorCallBack);
 
             GUI.Init();
             
@@ -43,7 +43,7 @@ namespace VECS.UI
             var textureProvider = new NoesisTextureProvider();
             GUI.SetTextureProvider(textureProvider);
 
-            GUI.SetSoftwareKeyboardCallback(KeyboardCallback);
+            GUI.SetSoftwareKeyboardCallback(KeyboardCallBack);
             string[] fonts = ["Fonts/PT Root UI_Regular", "Arial", "Segoe UI Emoji"];
             GUI.SetFontFallbacks(fonts);
             GUI.SetFontDefaultProperties(15.0f, FontWeight.Normal, FontStretch.Normal, FontStyle.Normal);
@@ -56,7 +56,7 @@ namespace VECS.UI
             World.DefaultWorld.CreateSystem<NoesisEditorView>();
         }
 
-        private static void KeyboardCallback(UIElement focused, bool open)
+        private static void KeyboardCallBack(UIElement focused, bool open)
         {
             
         }

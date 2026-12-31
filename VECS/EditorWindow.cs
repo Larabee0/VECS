@@ -1,7 +1,6 @@
 ﻿using Hexa.NET.ImGui;
 using SDL3;
 using System;
-using System.IO;
 using VECS.LowLevel;
 using VECS.UI;
 using Vortice.Vulkan;
@@ -22,8 +21,8 @@ namespace VECS
             _ui.Update();
             ImGui.EndFrame();
             //ImGui.EndFrame();
-            Application.Instance.UpdateCallback += Update;
-            Presenter.RenderCallback += Render;
+            Application.Instance.UpdateCallBack += Update;
+            Presenter.RenderCallBack += Render;
         }
 
         private void Update()
@@ -43,7 +42,7 @@ namespace VECS
             
             _outputTexture.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.TransferSrcOptimal);
 
-            // blit renderImage into swapchain
+            // blit renderImage into swap chain
             BlitToSwapChain(frameInfo.CommandBuffer);
 
             _outputTexture.Target.SetImageLayoutAuto(frameInfo.CommandBuffer, VkImageLayout.ColorAttachmentOptimal);
@@ -66,9 +65,9 @@ namespace VECS
 
         }
 
-        protected override void FrameBufferResizeCallback(SDL_WindowEvent window)
+        protected override void FrameBufferResizeCallBack(SDL_WindowEvent window)
         {
-            base.FrameBufferResizeCallback(window);
+            base.FrameBufferResizeCallBack(window);
 
             _outputTexture.Resize(_width, _height);
 
@@ -79,8 +78,8 @@ namespace VECS
             _ui.Dispose();
             base.Dispose();
             GC.SuppressFinalize(this);
-            Presenter.RenderCallback -= Render;
-            Application.Instance.UpdateCallback -= Update;
+            Presenter.RenderCallBack -= Render;
+            Application.Instance.UpdateCallBack -= Update;
             GC.ReRegisterForFinalize(this);
         }
     }

@@ -1,5 +1,4 @@
-﻿using System.Numerics;
-using Vortice.Vulkan;
+﻿using Vortice.Vulkan;
 
 namespace VECS
 {
@@ -101,12 +100,12 @@ namespace VECS
             return target;
         }
 
-        public static RenderTarget CreateOrUpdateRT(RenderTarget target, RenderTargetDefintion defintion, VkExtent2D extent)
+        public static RenderTarget CreateOrUpdateRT(RenderTarget target, RenderTargetDefinition definition, VkExtent2D extent)
         {
             if(target == null)
             {
-                target = new(defintion, extent);
-                EngineTextures.AddOrUpdateTexture(defintion.ShaderPropertyId, target.Target);
+                target = new(definition, extent);
+                EngineTextures.AddOrUpdateTexture(definition.ShaderPropertyId, target.Target);
             }
             else if(target.Target.First.Width != (int)extent.width || target.Target.First.Height != (int)extent.height)
             {

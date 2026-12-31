@@ -20,7 +20,7 @@ namespace VECS
         internal VkImageLayout _imageLayout = VkImageLayout.Undefined;
         protected VkImageViewType _imageImageViewType;
         protected VkImageTiling _imageTiling = VkImageTiling.Optimal;
-        internal VkImageUsageFlags _useageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.Sampled;
+        internal VkImageUsageFlags _usageFlags = VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.Sampled;
         protected VkSampleCountFlags _sampleCountFlags = VkSampleCountFlags.Count1;
         protected VkSharingMode _sharingMode = VkSharingMode.Exclusive;
         protected uint[] _queueFamilyIndices = null;
@@ -192,7 +192,7 @@ namespace VECS
                 }
             }
         }
-        public bool UnnormalisedCoordinates
+        public bool UnNormalisedCoordinates
         {
             get => _samplerCreateInfo.unnormalizedCoordinates;
             set
@@ -331,7 +331,7 @@ namespace VECS
                 format = _imageFormat,
                 tiling = _imageTiling,
                 initialLayout = VkImageLayout.Undefined,
-                usage = _useageFlags,
+                usage = _usageFlags,
                 samples = _sampleCountFlags,
                 sharingMode = _sharingMode,
             };
@@ -400,9 +400,9 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void SetImageLayout(VkCommandBuffer cmdbuffer, VkImageLayout newImageLayout, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
+        public void SetImageLayout(VkCommandBuffer cmdBuffer, VkImageLayout newImageLayout, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
-            SetImageLayout(cmdbuffer, newImageLayout, GetSubresourceRange(), srcStage, dstStage);
+            SetImageLayout(cmdBuffer, newImageLayout, GetSubresourceRange(), srcStage, dstStage);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -440,14 +440,14 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public virtual void SetImageLayout(VkCommandBuffer cmdbuffer, VkImageLayout newImageLayout, VkImageSubresourceRange resourceRange, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
+        public virtual void SetImageLayout(VkCommandBuffer cmdBuffer, VkImageLayout newImageLayout, VkImageSubresourceRange resourceRange, VkPipelineStageFlags2 srcStage = VkPipelineStageFlags2.FragmentShader, VkPipelineStageFlags2 dstStage = VkPipelineStageFlags2.FragmentShader)
         {
             if (newImageLayout == _imageLayout)
             {
                 return;
             }
             var barrier = GetImageLayoutBarrier(newImageLayout, resourceRange, srcStage, dstStage);
-            MemoryBarrierHelper.ImageMemoryBarrier(cmdbuffer, barrier);
+            MemoryBarrierHelper.ImageMemoryBarrier(cmdBuffer, barrier);
             SetImageLayoutSilent(newImageLayout);
         }
 

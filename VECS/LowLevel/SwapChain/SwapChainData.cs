@@ -18,7 +18,7 @@ namespace VECS.LowLevel
 
 
         // per surface
-        public unsafe VkSemaphore* AcquiredImageReadySemaBINARY; /// <see cref="SwapChain.SWAP_CHAIN_IMAGE_COUNT_UINT"/>>
+        public unsafe VkSemaphore* AcquiredImageReadySemaphoreBINARY; /// <see cref="SwapChain.SWAP_CHAIN_IMAGE_COUNT_UINT"/>>
 
         public VkViewport Viewport;
 
@@ -94,7 +94,7 @@ namespace VECS.LowLevel
                 maxDepth = 1
             };
 
-            AcquiredImageReadySemaBINARY = (VkSemaphore*)NativeMemory.Alloc((uint)sizeof(VkSemaphore) * LowLevel.SwapChain.SWAP_CHAIN_IMAGE_COUNT_UINT);
+            AcquiredImageReadySemaphoreBINARY = (VkSemaphore*)NativeMemory.Alloc((uint)sizeof(VkSemaphore) * LowLevel.SwapChain.SWAP_CHAIN_IMAGE_COUNT_UINT);
             SwapChainImageViews = (VkImageView*)NativeMemory.Alloc((uint)sizeof(VkImageView) * _imageCount);
             VkSemaphoreCreateInfo semaphoreInfo = new();
 
@@ -130,8 +130,8 @@ namespace VECS.LowLevel
                 GraphicsDevice.SetObjectName(VkObjectType.Image, SwapChainImages[i], $"SwapChain_{i}");
 
 
-                GraphicsDevice.DeviceAPI.vkCreateSemaphore(semaphoreInfo, null, out AcquiredImageReadySemaBINARY[i]).CheckResult("Failed to create present semaphore!");
-                GraphicsDevice.SetObjectName(VkObjectType.Semaphore, AcquiredImageReadySemaBINARY[i], $"AcquiredImageReady_{i}");
+                GraphicsDevice.DeviceAPI.vkCreateSemaphore(semaphoreInfo, null, out AcquiredImageReadySemaphoreBINARY[i]).CheckResult("Failed to create present semaphore!");
+                GraphicsDevice.SetObjectName(VkObjectType.Semaphore, AcquiredImageReadySemaphoreBINARY[i], $"AcquiredImageReady_{i}");
             }
 
             CurrentImageIndex = (uint*)NativeMemory.AllocZeroed(sizeof(uint));
@@ -146,16 +146,16 @@ namespace VECS.LowLevel
 
             for (int i = 0; i < _imageCount; i++)
             {
-                GraphicsDevice.DeviceAPI.vkDestroySemaphore(AcquiredImageReadySemaBINARY[i]);
+                GraphicsDevice.DeviceAPI.vkDestroySemaphore(AcquiredImageReadySemaphoreBINARY[i]);
                 GraphicsDevice.DeviceAPI.vkDestroyImageView(SwapChainImageViews[i]);
             }
 
-            NativeMemory.Free(AcquiredImageReadySemaBINARY);
+            NativeMemory.Free(AcquiredImageReadySemaphoreBINARY);
             NativeMemory.Free(SwapChainImageViews);
             NativeMemory.Free(SwapChainImages);
             NativeMemory.Free(CurrentImageIndex);
             NativeMemory.Free(AcquireSemaphoreIndex);
-            AcquiredImageReadySemaBINARY = null;
+            AcquiredImageReadySemaphoreBINARY = null;
             SwapChainImageViews = null;
             SwapChainImages = null;
 

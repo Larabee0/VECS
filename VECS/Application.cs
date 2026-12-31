@@ -52,7 +52,7 @@ namespace VECS
         public Action PreOnCreate;
         public Action PostOnCreate;
         public Action OnDestroy;
-        public Action UpdateCallback;
+        public Action UpdateCallBack;
         public static IWindow MainWindow => Instance._mainAppWindow;
 
         private static string _persistentDataPath;
@@ -88,7 +88,7 @@ namespace VECS
             SDL3WindowManager.CheckLoadedPresentMode();
             _presenter = new Presenter<DeferredRenderer>();
 
-            Time.FixedTimeStepCallback += FixedUpdate;
+            Time.FixedTimeStepCallBack += FixedUpdate;
             TargetFrameRate = _targetFrameRate;
             sw.Stop();
             Console.WriteLine("Application.Constructor time: {0}ms", sw.ElapsedMilliseconds);
@@ -151,7 +151,7 @@ namespace VECS
 
         /// <summary>
         /// called before the first frame
-        /// Sets up the entity world, presenter and artifact.
+        /// Sets up the entity world, presenter and artefact.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Start()
@@ -201,14 +201,14 @@ namespace VECS
             Console.WriteLine("\nLogging Vulkan Memory Usage");
 
             Vma.vmaCalculateStatistics(GraphicsDevice.VmaAllocator, out VmaTotalStatistics stats);
-            Console.WriteLine("Totaly Bytes: {0}", stats.total.statistics.allocationBytes);
+            Console.WriteLine("Total Bytes: {0}", stats.total.statistics.allocationBytes);
             Console.WriteLine("Unused Bytes: {0} Min {1} Max", stats.total.unusedRangeSizeMin, stats.total.unusedRangeSizeMax);
             Console.WriteLine("\nLogging Per Asset Memory Usage");
             GetTextureMemoryUsage<Texture2D>();
             GetTextureMemoryUsage<Texture2DArray>();
             GetTextureMemoryUsage<Texture3D>();
-            GetTextureMemoryUsage<Cubemap>();
-            GetTextureMemoryUsage<CubemapArray>();
+            GetTextureMemoryUsage<CubeMap>();
+            GetTextureMemoryUsage<CubeMapArray>();
 
             ulong meshBytes = 0;
 
@@ -330,7 +330,7 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Update()
         {
-            Instance.UpdateCallback?.Invoke();
+            Instance.UpdateCallBack?.Invoke();
             _mainWorld.OnUpdate();
             _mainWorld.OnPostUpdate();
             if (InputManager.Instance.GetKeyUp(SDL3.SDL_Keycode.Y))
@@ -392,7 +392,7 @@ namespace VECS
             ThreadDispatcher.ParallelForWaitLater(count, action);
         }
         /// <summary>
-        /// Order of dispoal matters here.
+        /// Order of disposal matters here.
         /// </summary>
         public void Dispose()
         {
@@ -410,7 +410,7 @@ namespace VECS
                 }));
             }
             _mainWorld?.Dispose();
-            Time.FixedTimeStepCallback -= FixedUpdate;
+            Time.FixedTimeStepCallBack -= FixedUpdate;
             NoesisHandler.Dispose();
             _presenter.Dispose();
             SDL3WindowManager.DestroyAllWindows();

@@ -44,7 +44,7 @@ namespace VECS.ECS.Transforms
                 {
                     if (entityManager.HasComponent<Children>(e) && !entityManager.HasComponent<Parent>(e))
                     {
-                        UpdateHierachy(entityManager, e);
+                        UpdateHierarchy(entityManager, e);
                     }
                 });
             }
@@ -64,17 +64,11 @@ namespace VECS.ECS.Transforms
 
             if(_ltwChildQuery.HasEntities)
             {
-                // _ltwChildQuery.GetEntities().ForEach(e =>
-                // {
-                //     Entity parent = entityManager.GetComponent<Parent>(e).Value;
-                //     Matrix4x4 localToWorld = entityManager.GetComponent<LocalToWorld>(parent).Value * ComputeLocalTRS(entityManager, e);
-                //     entityManager.SetComponent<LocalToWorld>(e, new() { Value = localToWorld  });
-                // });
-                _ltwChildQuery.GetEntities().ForEach(e => UpdateHierachy(entityManager, e));
+                _ltwChildQuery.GetEntities().ForEach(e => UpdateHierarchy(entityManager, e));
             }
         }
 
-        private static void UpdateHierachy(EntityManager entityManager, Entity root)
+        private static void UpdateHierarchy(EntityManager entityManager, Entity root)
         {
             if(entityManager.HasComponent<Children>(root,out var sig))
             {
@@ -88,7 +82,7 @@ namespace VECS.ECS.Transforms
 
                         var childLTW = childLTP*ltw;
                         entityManager.SetComponent<LocalToWorld>(children[i], new() { Value = childLTW });
-                        UpdateHierachy(entityManager, children[i]);
+                        UpdateHierarchy(entityManager, children[i]);
                     }
                 }
             }

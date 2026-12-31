@@ -54,12 +54,12 @@ namespace VECS
             return ClearShadow.Count > 0 || UpdateShadow.Count > 0;
         }
 
-        public static void GetextureMatrices(Vector4 coord, float size, Span<Matrix4x4> textures)
+        public static void GeTextureMatrices(Vector4 coord, float size, Span<Matrix4x4> textures)
         {
             // size = y size
-            // cubemap face size = 0.5 * size
+            // CubeMap face size = 0.5 * size
             // texture region size = x= 1.5 * size y = x
-            // coord = center
+            // coord = centre
 
             // .--------x
             // |+x +y +z
@@ -190,11 +190,11 @@ namespace VECS
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool SetShadowTexture(int i, int resolution)
         {
-            var texureArray = (Texture2DArray)_shadowDepthTextures.GetTexture(i);
-            if (texureArray.Width != resolution)
+            var textureArray = (Texture2DArray)_shadowDepthTextures.GetTexture(i);
+            if (textureArray.Width != resolution)
             {
-                texureArray.Reinitialise(resolution);
-                texureArray.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None);
+                textureArray.Reinitialise(resolution);
+                textureArray.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None);
                 return true;
             }
             return false;
@@ -321,7 +321,7 @@ namespace VECS
             bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawMode.Mesh);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass Mesh Shader");
-            VkRenderingAttachmentInfo depth = GetAttchmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
+            VkRenderingAttachmentInfo depth = GetAttachmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
             VkRenderingInfo renderingInfo = GetRenderingInfo(depth, 1, 6, (uint)arrayTex.Width);
             GraphicsDevice.DeviceAPI.vkCmdBeginRendering(commandBuffer, &renderingInfo);
             SetViewPort(commandBuffer, (uint)arrayTex.Width);

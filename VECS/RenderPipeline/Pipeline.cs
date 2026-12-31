@@ -7,9 +7,6 @@ using Vortice.Vulkan;
 
 namespace VECS
 {
-
-
-
     public abstract class Pipeline : DisposableAsset
     {
         public const int MAX_VARIANTS = 1000;
@@ -82,7 +79,7 @@ namespace VECS
         public uint InternalUniformBufferOffset(uint set, uint bindPoint)
         {
             var setInfo = _descriptorSetInfos[set];
-            return setInfo.UnifromBufferOffset + setInfo.GetUniformOffset(bindPoint);
+            return setInfo.UniformBufferOffset + setInfo.GetUniformOffset(bindPoint);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -252,7 +249,7 @@ namespace VECS
                 var setInfo = new DescriptorSetInfo(layout, setBindings, internalPreventStorageBufferAllocation, _uniformBufferSize, variantCount, meshShaderSetIndex == setIndex);
 
                 setInfo.SetDescriptorBufferDebugName($"DescriptorBuffer_{AssetName}_Set_{setIndex}");
-                _uniformBufferSize += setInfo.UnifromBufferSize;
+                _uniformBufferSize += setInfo.UniformBufferSize;
                 _uniformBufferUsage |= setInfo.UniformBufferFlags;
                 _hasUniforms |= setInfo._uniformCount > 0;
                 _descriptorSetInfos[setIndex] = setInfo;
@@ -302,13 +299,13 @@ namespace VECS
             {
                 foreach (var item in _lastBoundPipeline)
                 {
-                    _lastBoundPipeline.AddOrUpdate(item.Key, int.MaxValue, (key, valye) => int.MaxValue);
+                    _lastBoundPipeline.AddOrUpdate(item.Key, int.MaxValue, (key, value) => int.MaxValue);
                 }
             }
 
             public void ResetCommandBufferState(VkCommandBuffer commandBuffer)
             {
-                _lastBoundPipeline.AddOrUpdate(commandBuffer.Handle, int.MaxValue, (key, valye) => int.MaxValue);
+                _lastBoundPipeline.AddOrUpdate(commandBuffer.Handle, int.MaxValue, (key, value) => int.MaxValue);
             }
 
             public bool TryRebindPipeline(VkCommandBuffer commandBuffer, Pipeline pipeline)

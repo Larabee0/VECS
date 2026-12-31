@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Numerics;
 using VECS.ECS.Transforms;
 
 namespace VECS.ECS.Presentation

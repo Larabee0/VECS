@@ -3,7 +3,7 @@
 namespace VECS.ECS.Transforms
 {
     /// <summary>
-    /// stores a radian euler for rotation
+    /// stores a radian Euler for rotation
     /// </summary>
     public struct Rotation : IComponent
     {

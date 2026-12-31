@@ -1,7 +1,6 @@
 ﻿using BepuUtilities.Collections;
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using VECS.Threading;
 using Vortice.Vulkan;
 

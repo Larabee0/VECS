@@ -30,7 +30,7 @@ namespace VECS
         public RenderTarget G_AlbedoAttachment;
         public RenderTarget G_MaskAttachment;
 
-        private List<IRenderPass> _passes = [];
+        private readonly List<IRenderPass> _passes = [];
 
         private DepthOnlyQueue _depthOnlyQueue;
         private DeferredQueue _deferredQueue;
@@ -285,10 +285,7 @@ namespace VECS
         }
 
         private void SetDeferredResources()
-        {
-            var windowExtents = Application.MainWindow.WindowExtent;
-            //_deferredComposite.SetStorageBuffer(ShaderProperties.LightingInfoId, EngineBuffers.TryGetBuffer(ShaderProperties.LightingInfoId));
-            
+        {   
             _deferredComposite.SetStorageBuffer(ShaderProperties.DirectionalLightsBufferId, EngineBuffers.TryGetBuffer(ShaderProperties.DirectionalLightsBufferId));
             _deferredComposite.SetStorageBuffer(ShaderProperties.PointLightsBufferId, EngineBuffers.TryGetBuffer(ShaderProperties.PointLightsBufferId));
             _deferredComposite.SetStorageBuffer(ShaderProperties.SpotLightsBufferId, EngineBuffers.TryGetBuffer(ShaderProperties.SpotLightsBufferId));

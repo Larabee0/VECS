@@ -1,5 +1,4 @@
-﻿using Assimp;
-using SDL3;
+﻿using SDL3;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;

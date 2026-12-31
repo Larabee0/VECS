@@ -1,7 +1,6 @@
 ﻿using BepuUtilities.Collections;
 using System.IO;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using VECS.Threading;
 using Vortice.Vulkan;
 
@@ -15,10 +14,10 @@ namespace VECS
         public static DirectSubMesh Cube { get; private set;  }
         private static Material _skybox;
 
-        private static Cubemap _skyboxTexture;
+        private static CubeMap _skyboxTexture;
         public bool Enabled { get; private set; } = true;
 
-        public static Cubemap SkyboxTexture
+        public static CubeMap SkyboxTexture
         {
             get => _skyboxTexture;
             set
@@ -38,7 +37,7 @@ namespace VECS
 
             _skybox ??= GraphicsPipeline.VertexFragmentPipeline("Skybox", "skybox.vert", "skybox.frag", pipelineConfig).Default();
 
-            SkyboxTexture ??= TextureLoader.LoadCubemap(Path.Combine(TextureLoader.DefaultTexturePath, "Skyboxes", "GL_Skybox", "GL_Skybox.TexDef.ktx"), VkFormat.Bc7UnormBlock);
+            SkyboxTexture ??= TextureLoader.LoadCubeMap(Path.Combine(TextureLoader.DefaultTexturePath, "Skyboxes", "GL_Skybox", "GL_Skybox.TexDef.ktx"), VkFormat.Bc7UnormBlock);
             _activeRenderer = activeRenderer;
         }
 

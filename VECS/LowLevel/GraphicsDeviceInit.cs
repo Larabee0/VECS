@@ -44,11 +44,11 @@ namespace VECS.LowLevel
         /// <summary>
         /// This configures and starts the vulkan instance used by the application.
         /// 
-        /// It will check the require device hardware extenstions needed.
+        /// It will check the require device hardware extensions needed.
         /// It will also setup validation layers if using the debug compiler.
         /// 
         /// </summary>
-        /// <exception cref="Exception">Exceptions are thrown when validation layers are requesed but not avalible or when the vulkan instance fails to be created.</exception>
+        /// <exception cref="Exception">Exceptions are thrown when validation layers are requested but not available or when the vulkan instance fails to be created.</exception>
         internal static unsafe void CreateInstance()
         {
             var version = Vulkan.vkEnumerateInstanceVersion();
@@ -56,7 +56,7 @@ namespace VECS.LowLevel
 #if DEBUG
             if (!CheckValidationLayerSupport())
             {
-                throw new Exception("Validation layers requested, but not avaliable!");
+                throw new Exception("Validation layers requested, but not available!");
             }
 #endif
             VkApplicationInfo appInfo = GenerateAppInfo();
@@ -71,11 +71,11 @@ namespace VECS.LowLevel
             };
 
 #if DEBUG
-            using VkStringArray validationlayers = new(_requiredValidationLayers);
+            using VkStringArray validationLayers = new(_requiredValidationLayers);
 
 
             instanceCreateInfo.enabledLayerCount = (uint)_requiredValidationLayers.Length;
-            instanceCreateInfo.ppEnabledLayerNames = validationlayers;
+            instanceCreateInfo.ppEnabledLayerNames = validationLayers;
             VkDebugUtilsMessengerCreateInfoEXT debugCreateInfo = PopulateDebugMessengerCreateInfo();
             instanceCreateInfo.pNext = &debugCreateInfo;
 
@@ -100,7 +100,6 @@ namespace VECS.LowLevel
             BreakOnValidationError = validationLayerBreak;
 #endif
             _instanceApi = Vulkan.GetApi(_instance);
-            //Vulkan.vkLoadInstanceOnly(_instance);
 
             HasRequiredInstanceExtensions();
         }
@@ -200,9 +199,9 @@ namespace VECS.LowLevel
 
         #region Pick Physical Device
         /// <summary>
-        /// pick the phyiscal device to use from the avaliable graphics devices.
+        /// pick the physical device to use from the available graphics devices.
         /// This picks the first device compatible with the app
-        /// (if this code is running on my laptop I force it to use the nvidia card (i = 1)
+        /// If multiple devices are valid and available it picks the one with the most memory.
         /// </summary>
         /// <exception cref="Exception"></exception>
         internal static unsafe void PickPhysicalDevice()
@@ -256,7 +255,7 @@ namespace VECS.LowLevel
 
             if (_physicalDevice == VkPhysicalDevice.Null)
             {
-                throw new Exception("Failed to find a sutiable GPU!");
+                throw new Exception("Failed to find a suitable GPU!");
             }
 
             
@@ -271,7 +270,7 @@ namespace VECS.LowLevel
             var swapChainSupport = QuerySwapChainSupport(_physicalDevice, Application.MainWindow.Surface);
             if (swapChainSupport.capabilities.maxImageCount > 0)
             {
-                Debug.Assert(swapChainSupport.capabilities.maxImageCount >= swapChainSupport.capabilities.minImageCount, $"Max Swapchain image count ({swapChainSupport.capabilities.maxImageCount}) is less than min image count ({swapChainSupport.capabilities.minImageCount}). Cannot compute valid swapchain image count.");
+                Debug.Assert(swapChainSupport.capabilities.maxImageCount >= swapChainSupport.capabilities.minImageCount, $"Max SwapChain image count ({swapChainSupport.capabilities.maxImageCount}) is less than min image count ({swapChainSupport.capabilities.minImageCount}). Cannot compute valid SwapChain image count.");
 
                 SwapChain.SWAP_CHAIN_IMAGE_COUNT = Math.Max(SwapChain.MAX_CONCURRENT_FRAMES + 1, (int)swapChainSupport.capabilities.minImageCount);
             }
@@ -282,7 +281,7 @@ namespace VECS.LowLevel
             var str = new VkUtf8String(propertiesVK10.deviceName);
             _physicalDeviceName = str.ToString();
             Console.WriteLine("Physical device: {0}", str);
-            Console.WriteLine("Selected swapchain frame count: {0}", SwapChain.SWAP_CHAIN_IMAGE_COUNT);
+            Console.WriteLine("Selected SwapChain frame count: {0}", SwapChain.SWAP_CHAIN_IMAGE_COUNT);
         }
 
         #region Create VmaAllocator
@@ -336,7 +335,7 @@ namespace VECS.LowLevel
             
             if (!swapChainAdequate)
             {
-                Console.WriteLine("Device did not have swapchain adequate");
+                Console.WriteLine("Device did not have SwapChain adequate");
             }
 
             if (!supportedFeatures.samplerAnisotropy)
@@ -356,8 +355,8 @@ namespace VECS.LowLevel
         internal static QueueFamilyIndices FindQueueFamilies(VkPhysicalDevice device)
         {
             QueueFamilyIndices indices = default;
-            _instanceApi.vkGetPhysicalDeviceQueueFamilyProperties(device,out uint queuefamilyCount);
-            VkQueueFamilyProperties[] queueFamilies  = new VkQueueFamilyProperties[queuefamilyCount];
+            _instanceApi.vkGetPhysicalDeviceQueueFamilyProperties(device,out uint queueFamilyCount);
+            VkQueueFamilyProperties[] queueFamilies  = new VkQueueFamilyProperties[queueFamilyCount];
             _instanceApi.vkGetPhysicalDeviceQueueFamilyProperties(device, queueFamilies);
 
             for (uint i = 0; i < queueFamilies.Length; i++)
@@ -382,7 +381,7 @@ namespace VECS.LowLevel
         }
 
         /// <summary>
-        /// Gets the swapchain support details for a given physical device.
+        /// Gets the SwapChain support details for a given physical device.
         /// </summary>
         /// <param name="device"></param>
         /// <returns></returns>
@@ -447,7 +446,7 @@ namespace VECS.LowLevel
                 deviceFaultVendorBinary = true
             };
 
-            VkPhysicalDeviceColorWriteEnableFeaturesEXT colorWriteEnableFeaturesEXT = new()
+            VkPhysicalDeviceColorWriteEnableFeaturesEXT colourWriteEnableFeaturesEXT = new()
             {
                 colorWriteEnable = true,
                 //pNext = &deviceFaultFeaturesEXT
@@ -460,7 +459,7 @@ namespace VECS.LowLevel
                 extendedDynamicState3ColorBlendEquation = true,
                 extendedDynamicState3ColorBlendEnable = true,
                 extendedDynamicState3RasterizationSamples = true,
-                pNext = &colorWriteEnableFeaturesEXT
+                pNext = &colourWriteEnableFeaturesEXT
             };
 
 
@@ -488,7 +487,7 @@ namespace VECS.LowLevel
 
             if (MeshShading)
             {
-                colorWriteEnableFeaturesEXT.pNext = &meshShaderFeatures;
+                colourWriteEnableFeaturesEXT.pNext = &meshShaderFeatures;
             }
 
             VkPhysicalDeviceVulkan11Features deviceFeatures11 = new()
@@ -580,17 +579,6 @@ namespace VECS.LowLevel
                 pNext = &deviceFeatures2,
             };
 
-#if DEBUG
-
-            //using VkStringArray enabledValidationlayers = new(_requiredValidationLayers);
-            //createInfo.enabledLayerCount = (uint)_requiredValidationLayers.Length;
-            //createInfo.ppEnabledLayerNames = enabledValidationlayers;
-
-#else
-            
-            createInfo.enabledLayerCount = 0;
-            
-#endif
             fixed (VkDeviceQueueCreateInfo* pQueueCreateInfos = queueCreateInfos)
             {
                 createInfo.pQueueCreateInfos = pQueueCreateInfos;
@@ -626,7 +614,7 @@ namespace VECS.LowLevel
 
         #region Validation and Debugging statics
         /// <summary>
-        /// Checks if our hardware can support validation layers requrested in <see cref="_requiredValidationLayers"/>
+        /// Checks if our hardware can support validation layers requested in <see cref="_requiredValidationLayers"/>
         /// </summary>
         /// <returns></returns>
         private static unsafe bool CheckValidationLayerSupport()
@@ -658,7 +646,7 @@ namespace VECS.LowLevel
             return true;
         }
         /// <summary>
-        /// Configures the debug messenger callback for validation layer errors.
+        /// Configures the debug messenger call back for validation layer errors.
         /// </summary>
         /// <returns></returns>
         private unsafe static VkDebugUtilsMessengerCreateInfoEXT PopulateDebugMessengerCreateInfo() => new()
@@ -670,27 +658,27 @@ namespace VECS.LowLevel
             | VkDebugUtilsMessageTypeFlagsEXT.Validation
             | VkDebugUtilsMessageTypeFlagsEXT.Performance,
 
-            pfnUserCallback = &ValidationDebugCallback,
+            pfnUserCallback = &ValidationDebugCallBack,
             pUserData = null,
         };
 
 
         /// <summary>
-        /// Validation layer callback for logging validation servirty and messages to the console.
+        /// Validation layer call back for logging validation severity and messages to the console.
         /// </summary>
         /// <param name="messageSeverity"></param>
         /// <param name="messageType"></param>
-        /// <param name="pCallbackData"></param>
+        /// <param name="pCallBackData"></param>
         /// <param name="pUserData"></param>
         /// <returns></returns>
         [UnmanagedCallersOnly]
-        private unsafe static uint ValidationDebugCallback(
+        private unsafe static uint ValidationDebugCallBack(
             VkDebugUtilsMessageSeverityFlagsEXT messageSeverity,
             VkDebugUtilsMessageTypeFlagsEXT messageType,
-            VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
+            VkDebugUtilsMessengerCallbackDataEXT* pCallBackData,
             void* pUserData)
         {
-            var message = new VkUtf8String(pCallbackData->pMessage);
+            var message = new VkUtf8String(pCallBackData->pMessage);
             if (!Presenter.IsRendering)
             {
                 Console.WriteLine("[{0}] [Out FRC Frame {2}] Vulkan: Validation Layer: {1}", messageSeverity, Encoding.UTF8.GetString(message.Span), Presenter.FrameCount);
@@ -841,12 +829,12 @@ namespace VECS.LowLevel
             {
                 if (!meshShaderFeatures.taskShader)
                 {
-                    throw new InvalidOperationException("Device flagged as supporting mesh shading but task shader feature is unavaliable!");
+                    throw new InvalidOperationException("Device flagged as supporting mesh shading but task shader feature is unavailable!");
                 }
 
                 if (!meshShaderFeatures.meshShader)
                 {
-                    throw new InvalidOperationException("Device flagged as supporting mesh shading but mesh shader feature is unavaliable!");
+                    throw new InvalidOperationException("Device flagged as supporting mesh shading but mesh shader feature is unavailable!");
                 }
             }
         }

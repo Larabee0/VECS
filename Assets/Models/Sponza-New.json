@@ -2,7 +2,7 @@
 	"Materials":[
 		{
 			"Name" 					: "Arches",
-			"AmbientOcculsion" 		: "Arches_AO.tif",
+			"AmbientOcclusion" 		: "Arches_AO.tif",
 			"Curvature" 			: "Arches_Curvature.tif",
 			"Diffuse" 				: "Arches_Diffuse.tif",
 			"Height" 				: "Arches_Height.tif",
@@ -14,7 +14,7 @@
 		},
 		{
 			"Name" 					: "Bricks",
-			"AmbientOcculsion" 		: "Bricks_AO.tiff",
+			"AmbientOcclusion" 		: "Bricks_AO.tiff",
 			"Curvature" 			: "Bricks_Curvature.tiff",
 			"Diffuse" 				: "Bricks_Diffuse.tif",
 			"Height" 				: "Bricks_Height.tif",
@@ -26,7 +26,7 @@
 		},
 		{
 			"Name" 					: "Ceiling",
-			"AmbientOcculsion" 		: "Ceiling_AO.tiff",
+			"AmbientOcclusion" 		: "Ceiling_AO.tiff",
 			"Curvature" 			: "Ceiling_Curvature.tiff",
 			"Diffuse" 				: "Ceiling_Diffuse.tif",
 			"Height" 				: "Ceiling_Height.tiff",
@@ -38,7 +38,7 @@
 		},
 		{
 			"Name" 					: "Column_A",
-			"AmbientOcculsion" 		: "Column_A_AO.tif",
+			"AmbientOcclusion" 		: "Column_A_AO.tif",
 			"Curvature" 			: "Column_A_Curvature.tif",
 			"Diffuse" 				: "Column_A_Diffuse.tif",
 			"Height" 				: "Column_A_Height.tif",
@@ -50,7 +50,7 @@
 		},
 		{
 			"Name" 					: "Column_B",
-			"AmbientOcculsion" 		: "Column_B_AO.tif",
+			"AmbientOcclusion" 		: "Column_B_AO.tif",
 			"Curvature" 			: "Column_B_Curvature.tif",
 			"Diffuse" 				: "Column_B_Diffuse.tif",
 			"Height" 				: "Column_B_Height.tif",
@@ -62,7 +62,7 @@
 		},
 		{
 			"Name" 					: "Column_C",
-			"AmbientOcculsion" 		: "Column_C_AO.tif",
+			"AmbientOcclusion" 		: "Column_C_AO.tif",
 			"Curvature" 			: "Column_C_Curvature.tif",
 			"Diffuse" 				: "Column_C_Diffuse.tif",
 			"Height" 				: "Column_C_Height.tif",
@@ -74,7 +74,7 @@
 		},
 		{
 			"Name" 					: "Details",
-			"AmbientOcculsion" 		: "Details_AO.tiff",
+			"AmbientOcclusion" 		: "Details_AO.tiff",
 			"Curvature" 			: "Details_Curvature.tif",
 			"Diffuse" 				: "Details_Diffuse.tif",
 			"Height" 				: "Details_Height.tif",
@@ -86,7 +86,7 @@
 		},
 		{
 			"Name" 					: "Curtain_Blue",
-			"AmbientOcculsion" 		: "Fabric_Curtain_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Curtain_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Curtain_Diffuse_Blue.tif",
 			"Height" 				: "",
@@ -98,7 +98,7 @@
 		},
 		{
 			"Name" 					: "Curtain_Green",
-			"AmbientOcculsion" 		: "Fabric_Curtain_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Curtain_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Curtain_Diffuse_Green.tif",
 			"Height" 				: "",
@@ -110,7 +110,7 @@
 		},
 		{
 			"Name" 					: "Curtain_Red",
-			"AmbientOcculsion" 		: "Fabric_Curtain_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Curtain_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Curtain_Diffuse_Red.tif",
 			"Height" 				: "",
@@ -122,7 +122,7 @@
 		},
 		{
 			"Name" 					: "Fabric_Round_Blue",
-			"AmbientOcculsion" 		: "Fabric_Round_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Round_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Round_Diffuse_Blue.tif",
 			"Height" 				: "",
@@ -134,7 +134,7 @@
 		},
 		{
 			"Name" 					: "Fabric_Round_Green",
-			"AmbientOcculsion" 		: "Fabric_Round_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Round_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Round_Diffuse_Green.tif",
 			"Height" 				: "",
@@ -146,7 +146,7 @@
 		},
 		{
 			"Name" 					: "Fabric_Round_Red",
-			"AmbientOcculsion" 		: "Fabric_Round_AO.tiff",
+			"AmbientOcclusion" 		: "Fabric_Round_AO.tiff",
 			"Curvature" 			: "",
 			"Diffuse" 				: "Fabric_Round_Diffuse_Red.tif",
 			"Height" 				: "",
@@ -158,7 +158,7 @@
 		},
 		{
 			"Name" 					: "Flagpoles",
-			"AmbientOcculsion" 		: "Flagpoles_AO.tiff",
+			"AmbientOcclusion" 		: "Flagpoles_AO.tiff",
 			"Curvature" 			: "Flagpoles_Curvature.tif",
 			"Diffuse" 				: "Flagpoles_Diffuse.tif",
 			"Height" 				: "Flagpoles_Height.tif",
@@ -170,7 +170,7 @@
 		},
 		{
 			"Name" 					: "Floor",
-			"AmbientOcculsion" 		: "Floor_AO.tif",
+			"AmbientOcclusion" 		: "Floor_AO.tif",
 			"Curvature" 			: "Floor_Curvature.tif",
 			"Diffuse" 				: "Floor_Diffuse.tif",
 			"Height" 				: "Floor_Height.tif",
@@ -182,7 +182,7 @@
 		},
 		{
 			"Name" 					: "Ivy",
-			"AmbientOcculsion" 		: "Ivy_Diffuse_AO.tiff",
+			"AmbientOcclusion" 		: "Ivy_Diffuse_AO.tiff",
 			"Curvature" 			: "Ivy_Curvature.tif",
 			"Diffuse" 				: "Ivy_Diffuse.tif",
 			"Height" 				: "Ivy_Height.tif",
@@ -195,7 +195,7 @@
 		},
 		{
 			"Name" 					: "Lion_Head",
-			"AmbientOcculsion" 		: "Lion_Head_AO.tiff",
+			"AmbientOcclusion" 		: "Lion_Head_AO.tiff",
 			"Curvature" 			: "Lion_Head_Curvature.tif",
 			"Diffuse" 				: "Lion_Head_Diffuse.tif",
 			"Height" 				: "Lion_Head_Height.tif",
@@ -207,7 +207,7 @@
 		},
 		{
 			"Name" 					: "Lion_Shield",
-			"AmbientOcculsion" 		: "Lion_Shield_AO.tif",
+			"AmbientOcclusion" 		: "Lion_Shield_AO.tif",
 			"Curvature" 			: "Lion_Shield_Curvature.tif",
 			"Diffuse" 				: "Lion_Shield_Diffuse.tif",
 			"Height" 				: "Lion_Shield_Height.tif",
@@ -219,7 +219,7 @@
 		},
 		{
 			"Name" 					: "Roof",
-			"AmbientOcculsion" 		: "Roof_AO.tiff",
+			"AmbientOcclusion" 		: "Roof_AO.tiff",
 			"Curvature" 			: "Roof_Curvature.tif",
 			"Diffuse" 				: "Roof_Diffuse.tif",
 			"Height" 				: "Roof_Height.tif",
@@ -231,7 +231,7 @@
 		},
 		{
 			"Name" 					: "Vase_Hanging",
-			"AmbientOcculsion" 		: "Vase_Hanging_AO.tiff",
+			"AmbientOcclusion" 		: "Vase_Hanging_AO.tiff",
 			"Curvature" 			: "Vase_Hanging_Curvature.tif",
 			"Diffuse" 				: "Vase_Hanging_Diffuse.tif",
 			"Height" 				: "Vase_Hanging_Height.tif",
@@ -243,7 +243,7 @@
 		},
 		{
 			"Name" 					: "Vase_Hanging_Chain",
-			"AmbientOcculsion" 		: "Vase_Hanging_Chain_AO.tiff",
+			"AmbientOcclusion" 		: "Vase_Hanging_Chain_AO.tiff",
 			"Curvature" 			: "Vase_Hanging_Chain_Curvature.tif",
 			"Diffuse" 				: "Vase_Hanging_Chain_Diffuse.tif",
 			"Height" 				: "Vase_Hanging_Chain_Height.tif",
@@ -256,7 +256,7 @@
 		},
 		{
 			"Name" 					: "Vase_Octagonal",
-			"AmbientOcculsion" 		: "Vase_Octagonal_AO.tif",
+			"AmbientOcclusion" 		: "Vase_Octagonal_AO.tif",
 			"Curvature" 			: "Vase_Octagonal_Curvature.tif",
 			"Diffuse" 				: "Vase_Octagonal_Diffuse.tif",
 			"Height" 				: "Vase_Octagonal_Height.tif",
@@ -268,7 +268,7 @@
 		},
 		{
 			"Name" 					: "Vase_Round",
-			"AmbientOcculsion" 		: "Vase_Round_AO.tiff",
+			"AmbientOcclusion" 		: "Vase_Round_AO.tiff",
 			"Curvature" 			: "Vase_Round_Curvature.tif",
 			"Diffuse" 				: "Vase_Round_Diffuse.tif",
 			"Height" 				: "Vase_Round_Height.tif",
@@ -280,7 +280,7 @@
 		},
 		{
 			"Name" 					: "Vase_Round_Plants",
-			"AmbientOcculsion" 		: "Vase_Round_Plants_AO.tiff",
+			"AmbientOcclusion" 		: "Vase_Round_Plants_AO.tiff",
 			"Curvature" 			: "Vase_Round_Plants_Curvature.tif",
 			"Diffuse" 				: "Vase_Round_Plants_Diffuse.tif",
 			"Height" 				: "Vase_Round_Plants_Height.tif",

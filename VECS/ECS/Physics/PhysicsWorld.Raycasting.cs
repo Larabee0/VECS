@@ -1,15 +1,9 @@
 ﻿using BepuPhysics.CollisionDetection;
 using BepuUtilities.Collections;
 using BepuUtilities.Memory;
-using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace VECS.ECS.Physics
 {
@@ -102,7 +96,7 @@ namespace VECS.ECS.Physics
         }
 
         /// <summary>
-        /// Performs multiple fisrt hit ray casts in a single batch executed on multiple threads
+        /// Performs multiple first hit ray casts in a single batch executed on multiple threads
         /// </summary>
         /// <param name="raycasts"></param>
         /// <returns></returns>

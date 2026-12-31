@@ -7,12 +7,12 @@ namespace VECS
     [StructLayout(LayoutKind.Sequential, Size = 24)]
     public struct AABB
     {
-        public Vector3 Center;
+        public Vector3 Centre;
         public Vector3 Extents;
 
         public  Vector3 Min
         {
-            readonly get => Center - Extents;
+            readonly get => Centre - Extents;
             set
             {
                 SetMinMax(value, Max);
@@ -21,7 +21,7 @@ namespace VECS
 
         public Vector3 Max
         {
-            readonly get => Center + Extents;
+            readonly get => Centre + Extents;
             set
             {
                 SetMinMax(Min, value);
@@ -50,14 +50,14 @@ namespace VECS
         public void SetMinMax(in Vector3 min, in Vector3 max)
         {
             Extents = (max - min) * 0.5f;
-            Center = min + Extents;
+            Centre = min + Extents;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Encapsulate(AABB bounds)
         {
-            Encapsulate(bounds.Center - bounds.Extents);
-            Encapsulate(bounds.Center + bounds.Extents);
+            Encapsulate(bounds.Centre - bounds.Extents);
+            Encapsulate(bounds.Centre + bounds.Extents);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -69,15 +69,15 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AABB FromCenterExtents(Vector3 center, Vector3 extents)
+        public static AABB FromCentreExtents(Vector3 centre, Vector3 extents)
         {
-            return new() { Center = center, Extents = extents };
+            return new() { Centre = centre, Extents = extents };
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AABB FromCenterSize(Vector3 center, Vector3 size)
+        public static AABB FromCentreSize(Vector3 centre, Vector3 size)
         {
-            return new AABB() { Center = center, Size = size };
+            return new AABB() { Centre = centre, Size = size };
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

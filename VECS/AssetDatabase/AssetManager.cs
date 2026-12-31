@@ -79,7 +79,7 @@ namespace VECS
             _watcher.Deleted += FileDeleted;
             _watcher.Renamed += FileRenamed;
             /*
-            HashSet<string> imageExtenions = [];
+            HashSet<string> imageExtensions = [];
 
             for (MagickFormat format = 0; format <= MagickFormat.Wbinfo; format++)
             {
@@ -91,25 +91,25 @@ namespace VECS
             {
                 foreach(var extension in format.FileExtensions)
                 {
-                    imageExtenions.Add(extension);
+                    imageExtensions.Add(extension);
                 }
             }
-            TextureTypes.UnionWith(imageExtenions);
+            TextureTypes.UnionWith(imageExtensions);
             */
         }
 
         private static void FileRenamed(object sender, RenamedEventArgs e)
         {
-            var oldPath = e.OldFullPath;
+            //var oldPath = e.OldFullPath;
             var oldName = e.OldName;
             var newName = e.Name;
-            var newPath = e.FullPath;
+            //var newPath = e.FullPath;
             var newType = GetTypeFromExtension(newName);
             var oldType = GetTypeFromExtension(oldName);
             Console.WriteLine("File Renamed:\nOld: \"{0}\"\nNew \"{1}\"", oldName, newName);
             if (newType != oldType)
             {
-                // ohno
+                // oh no
                 Console.WriteLine("Rename Changed Asset Type:\nOld: \"{0}\"\nNew \"{1}\"", oldType, newType);
                 return;
             }
@@ -119,7 +119,7 @@ namespace VECS
         private static void FileDeleted(object sender, FileSystemEventArgs e)
         {
             var name = e.Name;
-            var path = e.FullPath;
+            //var path = e.FullPath;
 
             var type = GetTypeFromExtension(name);
             Console.WriteLine("File \"{0}\" ({1}) Deleted", name, type);
@@ -129,7 +129,7 @@ namespace VECS
         private static void FileCreated(object sender, FileSystemEventArgs e)
         {
             var name = e.Name;
-            var path = e.FullPath;
+            //var path = e.FullPath;
             var type = GetTypeFromExtension(name);
             Console.WriteLine("File \"{0}\" ({1}) Created", name, type);
             // Add

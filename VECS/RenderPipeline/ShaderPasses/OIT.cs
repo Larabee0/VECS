@@ -1,5 +1,4 @@
 ﻿using BepuUtilities.Collections;
-using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -142,7 +141,7 @@ namespace VECS
             EndOITTransparentPass(frameInfo, frameInfo.CommandBuffer);
         }
 
-        public unsafe void BeginOITTransparentPass(RendererFrameInfo frameInfo, RenderTarget depthTraget)
+        public unsafe void BeginOITTransparentPass(RendererFrameInfo frameInfo, RenderTarget depthTarget)
         {
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Transparent Pre-Rendering");
             VkCommandBuffer commandBuffer = frameInfo.CommandBuffer;
@@ -153,11 +152,11 @@ namespace VECS
             DrawBlob.SetTargetCamera(_transparentQueue, frameInfo.TargetCamera);
             DrawBlob.Cull(_transparentQueue, frameInfo.CommandBuffer, cullData);
 
-            VkClearColorValue clearColor = default;
-            clearColor.uint32[0] = uint.MaxValue;
+            VkClearColorValue clearColour = default;
+            clearColour.uint32[0] = uint.MaxValue;
             VkImageSubresourceRange imageSubresource = _headIndex.GetSubresourceRange();
 
-            GraphicsDevice.DeviceAPI.vkCmdClearColorImage(commandBuffer, _headIndex._vkImage, VkImageLayout.General, &clearColor, 1, &imageSubresource);
+            GraphicsDevice.DeviceAPI.vkCmdClearColorImage(commandBuffer, _headIndex._vkImage, VkImageLayout.General, &clearColour, 1, &imageSubresource);
             GraphicsDevice.DeviceAPI.vkCmdFillBuffer(commandBuffer, _geometry.Buffer[0].VkBuffer, 0, sizeof(uint), 0);
             _headCleared = true;
             VkMemoryBarrier2 barrier = new()
@@ -194,7 +193,7 @@ namespace VECS
 
             GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Transparent Rendering");
 
-            depthTraget.BeginRenderingMultiAttachment(commandBuffer, 1, [], depthTraget.GetAttachmentInfo(VkAttachmentLoadOp.Load));
+            depthTarget.BeginRenderingMultiAttachment(commandBuffer, 1, [], depthTarget.GetAttachmentInfo(VkAttachmentLoadOp.Load));
 
             Presenter.SetCameraViewportScissor(frameInfo);
             if (_transparentQueue.CommandCount > 0)

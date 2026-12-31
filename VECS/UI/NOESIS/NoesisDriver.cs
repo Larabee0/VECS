@@ -23,7 +23,7 @@ namespace VECS.UI
         private static readonly int _buffer0ProjMat = "buffer0.projectionMtx".GetShaderPropertyId();
         private static readonly int _buffer1TextDim = "buffer1.textureDimensions".GetShaderPropertyId();
         private static readonly int _buffer2RGBA = "buffer2.rgba".GetShaderPropertyId();
-        private static readonly int _buffer2Opac = "buffer2.opacity".GetShaderPropertyId();
+        private static readonly int _buffer2Opacity = "buffer2.opacity".GetShaderPropertyId();
         private static readonly int _buffer2RadGrad0 = "buffer2.radialGrad0".GetShaderPropertyId();
         private static readonly int _buffer2RadGrad1 = "buffer2.radialGrad1".GetShaderPropertyId();
         private static readonly int _buffer3Blend = "buffer3.blend".GetShaderPropertyId();
@@ -74,7 +74,7 @@ namespace VECS.UI
         
         private readonly bool mFillModeNonSolid;
 
-        private List<NoesisViewWrapper> _views = [];
+        private readonly List<NoesisViewWrapper> _views = [];
 
 
         public NoesisDriver()
@@ -99,7 +99,7 @@ namespace VECS.UI
                     "NoesisInternal",
                     PassType.Render,
                     PassCategory.UI,
-                    new List< RenderPassAttachmentUsageInfo>(), 
+                    [],
                     ["PhysicalBloomPass", "ForwardPass", "DeferredCompositePass", "TransparentPass", "SMAA"],
                     RenderUI
                 )
@@ -164,7 +164,7 @@ namespace VECS.UI
             _indexCount = 0;
         }
 
-        public static void ErrorCallback(Exception ex)
+        public static void ErrorCallBack(Exception ex)
         {
             if (ex.InnerException != null)
             {
@@ -173,7 +173,7 @@ namespace VECS.UI
             throw ex;
         }
 
-        public static void LoggerCallback(LogLevel level, string channel, string message)
+        public static void LoggerCallBack(LogLevel level, string channel, string message)
         {
             Console.WriteLine("{0} {1} {2}",level.ToString(),channel,message);
         }
@@ -200,18 +200,18 @@ namespace VECS.UI
             };
 
             int samplerHash;
-            for (MinMagFilter minmagFilter = MinMagFilter.Nearest; minmagFilter <= MinMagFilter.Linear; minmagFilter++)
+            for (MinMagFilter minMagFilter = MinMagFilter.Nearest; minMagFilter <= MinMagFilter.Linear; minMagFilter++)
             {
                 for (MipFilter mipFilter = MipFilter.Disabled; mipFilter <= MipFilter.Linear; mipFilter++)
                 {
-                    SetMinMagFilter(minmagFilter, &samplerInfo);
-                    SetMipFilter(mipFilter, &samplerInfo);
+                    SetMinMagFilter(minMagFilter, ref samplerInfo);
+                    SetMipFilter(mipFilter, ref samplerInfo);
 
                     for (WrapMode wrapMode = WrapMode.ClampToEdge; wrapMode <= WrapMode.Mirror; wrapMode++)
                     {
                         SetAddress(wrapMode, &samplerInfo);
 
-                        samplerHash = HashCode.Combine(minmagFilter, mipFilter, wrapMode);
+                        samplerHash = HashCode.Combine(minMagFilter, mipFilter, wrapMode);
 
                         Samplers[samplerHash] = new("NOESIS", samplerInfo);
 
@@ -265,38 +265,38 @@ namespace VECS.UI
             }
         }
 
-        private unsafe void SetMinMagFilter(MinMagFilter minmag, VkSamplerCreateInfo* samplerInfo)
+        private static void SetMinMagFilter(MinMagFilter minMag, ref VkSamplerCreateInfo samplerInfo)
         {
-            switch (minmag)
+            switch (minMag)
             {
                 case MinMagFilter.Nearest:
-                    samplerInfo->minFilter = VkFilter.Nearest;
-                    samplerInfo->magFilter = VkFilter.Nearest;
+                    samplerInfo.minFilter = VkFilter.Nearest;
+                    samplerInfo.magFilter = VkFilter.Nearest;
                     break;
                 case MinMagFilter.Linear:
-                    samplerInfo->minFilter = VkFilter.Linear;
-                    samplerInfo->magFilter = VkFilter.Linear;
+                    samplerInfo.minFilter = VkFilter.Linear;
+                    samplerInfo.magFilter = VkFilter.Linear;
                     break;
                 default:
-                    throw new InvalidOperationException($"MinMagFilter {minmag} not supported");
+                    throw new InvalidOperationException($"MinMagFilter {minMag} not supported");
             }
         }
 
-        private unsafe void SetMipFilter(MipFilter mip, VkSamplerCreateInfo* samplerInfo)
+        private static void SetMipFilter(MipFilter mip, ref VkSamplerCreateInfo samplerInfo)
         {
             switch (mip)
             {
                 case MipFilter.Disabled:
-                    samplerInfo->mipmapMode = VkSamplerMipmapMode.Nearest;
-                    samplerInfo->maxLod = 0.0f;
+                    samplerInfo.mipmapMode = VkSamplerMipmapMode.Nearest;
+                    samplerInfo.maxLod = 0.0f;
                     break;
                 case MipFilter.Nearest:
-                    samplerInfo->mipmapMode = VkSamplerMipmapMode.Nearest;
-                    samplerInfo->maxLod = float.MaxValue;
+                    samplerInfo.mipmapMode = VkSamplerMipmapMode.Nearest;
+                    samplerInfo.maxLod = float.MaxValue;
                     break;
                 case MipFilter.Linear:
-                    samplerInfo->mipmapMode = VkSamplerMipmapMode.Linear;
-                    samplerInfo->maxLod = float.MaxValue;
+                    samplerInfo.mipmapMode = VkSamplerMipmapMode.Linear;
+                    samplerInfo.maxLod = float.MaxValue;
                     break;
                 default:
                     throw new InvalidOperationException($"MipFilter {mip} not supported");
@@ -647,7 +647,7 @@ namespace VECS.UI
 
             vkTexture.CreateImageView(vkTexture.GetImageViewCreateInfo());
 
-            if (vkTexture._useageFlags.HasFlag(VkImageUsageFlags.Sampled))
+            if (vkTexture._usageFlags.HasFlag(VkImageUsageFlags.Sampled))
             {
                 vkTexture.CreateSampler();
             }
@@ -901,13 +901,13 @@ namespace VECS.UI
                         break;
                 case 1:
                         Buffer.MemoryCopy(u2.Values.ToPointer(), &opacity, sizeof(float), sizeof(float));
-                        mat.SetFloat(_buffer2Opac, opacity);
+                        mat.SetFloat(_buffer2Opacity, opacity);
                         break;
                 case 5:
                         Buffer.MemoryCopy(u2.Values.ToPointer(), &rgba, sizeof(Vector4), sizeof(Vector4));
                         Buffer.MemoryCopy((byte*)u2.Values.ToPointer() + sizeof(Vector4), &opacity, sizeof(float), sizeof(float));
                         mat.SetVector4(_buffer2RGBA, rgba);
-                        mat.SetFloat(_buffer2Opac, opacity);
+                        mat.SetFloat(_buffer2Opacity, opacity);
                         break;
                 case 7:
                         Buffer.MemoryCopy(u2.Values.ToPointer(), &radialGrad0, sizeof(Vector4), sizeof(Vector4));
@@ -921,7 +921,7 @@ namespace VECS.UI
                         Buffer.MemoryCopy((byte*)u2.Values.ToPointer() + sizeof(Vector4) + sizeof(float), &radialGrad1, sizeof(Vector3), sizeof(Vector3));
                         Buffer.MemoryCopy(u2.Values.ToPointer(), &opacity, sizeof(float), sizeof(float));
                         radialGrad1.W = 0;
-                        mat.SetFloat(_buffer2Opac, opacity);
+                        mat.SetFloat(_buffer2Opacity, opacity);
                         mat.SetVector4(_buffer2RadGrad0, radialGrad0);
                         mat.SetVector4(_buffer2RadGrad1, radialGrad1);
                         break;
@@ -941,7 +941,7 @@ namespace VECS.UI
                         Buffer.MemoryCopy((byte*)u2.Values.ToPointer() + sizeof(float) + sizeof(Vector4) + sizeof(Vector4), &radialGrad1, sizeof(Vector3), sizeof(Vector3));
                         radialGrad1.W = 0;
                         mat.SetVector4(_buffer2RGBA, rgba);
-                        mat.SetFloat(_buffer2Opac, opacity);
+                        mat.SetFloat(_buffer2Opacity, opacity);
                         mat.SetVector4(_buffer2RadGrad0, radialGrad0);
                         mat.SetVector4(_buffer2RadGrad1, radialGrad1);
                         break;
@@ -955,7 +955,7 @@ namespace VECS.UI
             #region u3
             var u3 = batch.PixelUniform1;
             float blend = default;
-            Vector4 shadowColor = default;
+            Vector4 shadowColour = default;
             Vector2 shadowOffset = default;
             switch (u3.NumWords)
             {
@@ -964,10 +964,10 @@ namespace VECS.UI
                         mat.SetFloat(_buffer3Blend, blend);
                         break;
                 case 7:
-                        Buffer.MemoryCopy(u3.Values.ToPointer(), &shadowColor, sizeof(Vector4), sizeof(Vector4));
+                        Buffer.MemoryCopy(u3.Values.ToPointer(), &shadowColour, sizeof(Vector4), sizeof(Vector4));
                         Buffer.MemoryCopy((byte*)u3.Values.ToPointer() + sizeof(Vector4), &shadowOffset, sizeof(Vector2), sizeof(Vector2));
                         Buffer.MemoryCopy((byte*)u3.Values.ToPointer() + sizeof(Vector4) + sizeof(Vector2), &blend, sizeof(float), sizeof(float));
-                        mat.SetVector4(_buffer3ShadCol, shadowColor);
+                        mat.SetVector4(_buffer3ShadCol, shadowColour);
                         mat.SetVector2(_buffer3ShadOff, shadowOffset);
                         mat.SetFloat(_buffer3Blend, blend);
                         break;
@@ -1152,11 +1152,11 @@ namespace VECS.UI
             configInfo.depthFormat = VkFormat.Undefined;
 
             // Vertex Input State
-            List<VkVertexInputAttributeDescription> attrs = [];
+            List<VkVertexInputAttributeDescription> attributes = [];
 
-            FillVertexAttributes(format, attrs);
+            FillVertexAttributes(format, attributes);
 
-            configInfo.AttributeDescriptions = [.. attrs];
+            configInfo.AttributeDescriptions = [.. attributes];
 
             VkVertexInputBindingDescription bindingDescription = new()
             {
@@ -1238,7 +1238,7 @@ namespace VECS.UI
         private static unsafe void SetBlendInfo(VkCommandBuffer commandBuffer, bool colourEnable, BlendMode blendMode)
         {
             VkBool32 blendEnabled = blendMode != BlendMode.Src;
-            VkBool32 colorEnabled = colourEnable;
+            VkBool32 colourEnabled = colourEnable;
 
             VkColorBlendEquationEXT blendEquation = new()
             {
@@ -1289,7 +1289,7 @@ namespace VECS.UI
                 GraphicsDevice.DeviceAPI.vkCmdSetColorBlendEquationEXT(commandBuffer, 0, 1, &blendEquation);
             }
 
-            GraphicsDevice.DeviceAPI.vkCmdSetColorWriteEnableEXT(commandBuffer, 1, &colorEnabled);
+            GraphicsDevice.DeviceAPI.vkCmdSetColorWriteEnableEXT(commandBuffer, 1, &colourEnabled);
             GraphicsDevice.DeviceAPI.vkCmdSetColorBlendEnableEXT(commandBuffer, 0, 1, &blendEnabled);
         }
 
@@ -1383,9 +1383,9 @@ namespace VECS.UI
             DepthStencilInfo(&depthStencil);
             configInfo.depthStencilInfo = depthStencil;
 
-            VkPipelineColorBlendAttachmentState colorBlendAttachment = new();
-            BlendInfo(&colorBlendAttachment);
-            configInfo.colourBlendAttachment = colorBlendAttachment;
+            VkPipelineColorBlendAttachmentState colourBlendAttachment = new();
+            BlendInfo(&colourBlendAttachment);
+            configInfo.colourBlendAttachment = colourBlendAttachment;
 
             var pipeline = GraphicsPipeline.VertexFragmentPipeline($"NOESIS_{label}_{formatHash}_{custom}", vertexShader, pixelShader, configInfo);
             var pipelineHash = HashPipeline(shaderEnum, formatHash, custom);

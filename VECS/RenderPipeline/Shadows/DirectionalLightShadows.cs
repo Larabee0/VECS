@@ -2,7 +2,6 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.ECS.Transforms;
@@ -137,21 +136,21 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void GetFustrumCorners(Matrix4x4 inverseCamera, Span<Vector3> fustrumCorners)
+        private static void GetFrustumCorners(Matrix4x4 inverseCamera, Span<Vector3> frustumCorners)
         {
-            fustrumCorners[0] = new Vector3(-1.0f, 1.0f, 0.0f);
-            fustrumCorners[1] = new Vector3(1.0f, 1.0f, 0.0f);
-            fustrumCorners[2] = new Vector3(1.0f, -1.0f, 0.0f);
-            fustrumCorners[3] = new Vector3(-1.0f, -1.0f, 0.0f);
-            fustrumCorners[4] = new Vector3(-1.0f, 1.0f, 1.0f);
-            fustrumCorners[5] = new Vector3(1.0f, 1.0f, 1.0f);
-            fustrumCorners[6] = new Vector3(1.0f, -1.0f, 1.0f);
-            fustrumCorners[7] = new Vector3(-1.0f, -1.0f, 1.0f);
+            frustumCorners[0] = new Vector3(-1.0f, 1.0f, 0.0f);
+            frustumCorners[1] = new Vector3(1.0f, 1.0f, 0.0f);
+            frustumCorners[2] = new Vector3(1.0f, -1.0f, 0.0f);
+            frustumCorners[3] = new Vector3(-1.0f, -1.0f, 0.0f);
+            frustumCorners[4] = new Vector3(-1.0f, 1.0f, 1.0f);
+            frustumCorners[5] = new Vector3(1.0f, 1.0f, 1.0f);
+            frustumCorners[6] = new Vector3(1.0f, -1.0f, 1.0f);
+            frustumCorners[7] = new Vector3(-1.0f, -1.0f, 1.0f);
 
             for (int i = 0; i < 8; i++)
             {
-                Vector4 invCorner = Vector4.Transform(new Vector4(fustrumCorners[i], 1.0f), inverseCamera);
-                fustrumCorners[i] = invCorner.AsVector3() / invCorner.W;
+                Vector4 invCorner = Vector4.Transform(new Vector4(frustumCorners[i], 1.0f), inverseCamera);
+                frustumCorners[i] = invCorner.AsVector3() / invCorner.W;
             }
         }
 
@@ -178,7 +177,6 @@ namespace VECS
 
             var sceneBounds = GetSceneBounds(null);
 
-            //var height = sceneBounds.Max.Y - sceneBounds.Min.Y;
             var height = Vector3.Distance(sceneBounds.Min, sceneBounds.Max);
 
             Span<Vector3> frustumCorners = stackalloc Vector3[8];
@@ -186,7 +184,7 @@ namespace VECS
             {
                 float splitDist = cascadeSplits[i];
 
-                GetFustrumCorners(invCam, frustumCorners);
+                GetFrustumCorners(invCam, frustumCorners);
 
                 for (int j = 0; j < 4; j++)
                 {
@@ -195,20 +193,20 @@ namespace VECS
                     frustumCorners[j] = frustumCorners[j] + (dist * lastSplitDist);
                 }
 
-                Vector3 frustumCenter = new(0.0f);
+                Vector3 frustumCentre = new(0.0f);
 
                 for (int j = 0; j < 8; j++)
                 {
-                    frustumCenter += frustumCorners[j];
+                    frustumCentre += frustumCorners[j];
                 }
 
-                frustumCenter /= 8.0f;
+                frustumCentre /= 8.0f;
 
                 float radius = 0.0f;
 
                 for (int j = 0; j < 8; j++)
                 {
-                    float distance = (frustumCorners[j] - frustumCenter).Length();
+                    float distance = (frustumCorners[j] - frustumCentre).Length();
                     radius = MathF.Max(radius, distance);
                 }
 
@@ -228,13 +226,14 @@ namespace VECS
                     maxExtents.Z = maxExtents.Z < 0 ? maxExtents.Z - half : maxExtents.Z + half;
                     range = MathF.Abs(maxExtents.Z - minExtents.Z);
                 }
-                Vector3 lightDir = frustumCenter - src.Direction.AsVector3() * -minExtents.Z;
+                Vector3 lightDir = frustumCentre - src.Direction.AsVector3() * -minExtents.Z;
 
-                Matrix4x4 lightViewMatrix = Matrix4x4.CreateLookAt(lightDir, frustumCenter, new Vector3(0.0f, 1.0f, 0.0f));
+                Matrix4x4 lightViewMatrix = Matrix4x4.CreateLookAt(lightDir, frustumCentre, new Vector3(0.0f, 1.0f, 0.0f));
                 Matrix4x4 lightOrthoMatrix = Matrix4x4.CreateOrthographicOffCenter(minExtents.X, maxExtents.X, minExtents.Y, maxExtents.Y, 0.0f, maxExtents.Z - minExtents.Z);
                 _viewMatrices[offset + i] = lightViewMatrix;
                 _projMatrices[offset + i] = lightOrthoMatrix;
                 var str = lightOrthoMatrix.ToHumanString();
+
                 // Store split distance and matrix in cascade
                 lightingInfo.CascadeSplits[i] = (nearClip + splitDist * clipRange) * -1.0f;
                 lightingInfo[i] = lightViewMatrix * lightOrthoMatrix;
@@ -277,7 +276,6 @@ namespace VECS
                 if (GraphicsDevice.MeshShading)
                 {
                     // for supporting non-mesh shading depth materials need to add a way to only draw mesh materials in the first pass and only draw vertex ones in the next pass
-
                     MeshShadingPass(cameraOffset, passCount, renderScale, frameInfo.CommandBuffer, arrayTex);
 
                     if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawMode.Vertex))
@@ -354,7 +352,7 @@ namespace VECS
             bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawMode.Mesh);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass Mesh Shader");
-            VkRenderingAttachmentInfo depth = GetAttchmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
+            VkRenderingAttachmentInfo depth = GetAttachmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
             VkRenderingInfo renderingInfo = GetRenderingInfo(depth, renderScale, (uint)cascadeCount, (uint)arrayTex.Width);
             unsafe
             {
@@ -402,7 +400,7 @@ namespace VECS
         private static void BeginRenderingTexArray(int cascadeIndex, float renderScale, VkCommandBuffer commandBuffer, Texture2DArray arrayTex, VkAttachmentLoadOp loadOp)
         {
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass");
-            VkRenderingAttachmentInfo depth = GetAttchmentInfo(arrayTex.AdditionalImageViews[cascadeIndex], loadOp);
+            VkRenderingAttachmentInfo depth = GetAttachmentInfo(arrayTex.AdditionalImageViews[cascadeIndex], loadOp);
             VkRenderingInfo renderingInfo = GetRenderingInfo(depth, renderScale, 1, (uint)arrayTex.Width);
             unsafe
             {

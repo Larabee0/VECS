@@ -1,7 +1,6 @@
 ﻿using BepuUtilities.Collections;
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 using VECS.ECS.Transforms;
 using VECS.LowLevel;
 using VECS.Threading;
@@ -23,14 +22,14 @@ namespace VECS
         public bool Enabled { get; private set; } = true;
 
         private Texture2D BRDFLUT_Texture;
-        private Cubemap Irradiance_Cubemap;
-        private Cubemap Prefiltered_Cubemap;
+        private CubeMap Irradiance_CubeMap;
+        private CubeMap Prefiltered_CubeMap;
 
         private GraphicsPipeline BRDFLUT_Generator;
         private GraphicsPipeline Irradiance_Generator;
         private GraphicsPipeline Prefiltered_Generator;
 
-        public PBR(IRenderer activeRenderer)
+        public PBR(IRenderer _)
         {
             CreateAssets();
 
@@ -43,21 +42,21 @@ namespace VECS
             ShaderProperties.IgnoreUnFoundShaderProperties.Add(irradianceProp);
             ShaderProperties.IgnoreUnFoundShaderProperties.Add(prefilteredProp);
             ShaderProperties.IgnoreUnFoundShaderProperties.Add(brdflutProp);
-            EngineTextures.AddTexture(irradianceProp, Irradiance_Cubemap.AsSingleTexture());
-            EngineTextures.AddTexture(prefilteredProp, Prefiltered_Cubemap.AsSingleTexture());
+            EngineTextures.AddTexture(irradianceProp, Irradiance_CubeMap.AsSingleTexture());
+            EngineTextures.AddTexture(prefilteredProp, Prefiltered_CubeMap.AsSingleTexture());
             EngineTextures.AddTexture(brdflutProp, BRDFLUT_Texture.AsSingleTexture());
 
 
             AssetDataBase<Material>.AllAssetsListForReading.ForEach(asset =>
             {
-                asset.SetCubeMap(irradianceProp, Irradiance_Cubemap);
-                asset.SetCubeMap(prefilteredProp, Prefiltered_Cubemap);
+                asset.SetCubeMap(irradianceProp, Irradiance_CubeMap);
+                asset.SetCubeMap(prefilteredProp, Prefiltered_CubeMap);
                 asset.SetTexture(brdflutProp, BRDFLUT_Texture);
             });
             AssetDataBase<ComputeVariant>.AllAssetsListForReading.ForEach(asset =>
             {
-                asset.SetTexture(irradianceProp, Irradiance_Cubemap);
-                asset.SetTexture(prefilteredProp, Prefiltered_Cubemap);
+                asset.SetTexture(irradianceProp, Irradiance_CubeMap);
+                asset.SetTexture(prefilteredProp, Prefiltered_CubeMap);
                 asset.SetTexture(brdflutProp, BRDFLUT_Texture);
             });
         }
@@ -65,7 +64,7 @@ namespace VECS
         public void AddToRenderGraph()
         {
             RenderGraph.AddPass(new RenderPass(
-                "PBRResourceGenerator", PassType.Render, PassCategory.GlobalMap, [], PBRResoucePass, DelayStart)
+                "PBRResourceGenerator", PassType.Render, PassCategory.GlobalMap, [], PBRResourcePass, DelayStart)
             );
         }
 
@@ -109,7 +108,7 @@ namespace VECS
 
             //BRDFLUT_Texture.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None, VkPipelineStageFlags2.FragmentShader);
 
-            Irradiance_Cubemap = new(
+            Irradiance_CubeMap = new(
                 "Irradiance",
                 IRRADIANCE_DIMENTIONS,
                 IRRADIANCE_FORMAT,
@@ -117,18 +116,13 @@ namespace VECS
                 IRRADIANCE_USAGE_FLAGS,
                 true);
 
-            // Irradiance_Cubemap.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None, VkPipelineStageFlags2.FragmentShader);
-
-
-            Prefiltered_Cubemap = new(
-                "Prefiltered_Cubemap",
+            Prefiltered_CubeMap = new(
+                "Prefiltered",
                 PREFILTERED_CUBE_DIMENTIONS,
                 PREFILTERED_CUBE_FORMAT,
                 VkSamplerAddressMode.ClampToEdge,
                 PREFILTERED_CUBE_USAGE_FLAGS,
                 true);
-
-            // Prefiltered_Cubemap.SetImageLayout(VkImageLayout.ShaderReadOnlyOptimal, VkPipelineStageFlags2.None, VkPipelineStageFlags2.FragmentShader);
 
             GraphicsPipelineConfigInfo brdflut_gen_config = GraphicsPipelineConfigInfo.DefaultPipelineConfigInfo([], []);
             brdflut_gen_config.rasterizationInfo.cullMode = VkCullModeFlags.None;
@@ -162,13 +156,13 @@ namespace VECS
             Prefiltered_Generator = GraphicsPipeline.VertexFragmentPipeline("Prefiltered_Cube_Generator", "filtercube.vert", "prefilterenvmap.frag", prefiltered_cube_gen_config);
         }
 
-        private void PBRResoucePass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
+        private void PBRResourcePass(RendererFrameInfo frameInfo, ref QuickDictionary<int, VkImageLayout, IntEqualityComparer> barrierTracker)
         {
-            var commandBuferr = AuxiliaryCommandBufferManager.Record();
-            frameInfo = new(frameInfo,commandBuferr);
+            var commandBuffer = AuxiliaryCommandBufferManager.Record();
+            frameInfo = new(frameInfo,commandBuffer);
             Generate_BRDFLUT(frameInfo);
             Generate_Irradiance(frameInfo);
-            Generate_Prefiltered_Cubemap(frameInfo);
+            Generate_Prefiltered_CubeMap(frameInfo);
             AuxiliaryCommandBufferManager.Submit();
             RenderGraph.DisablePass("PBRResourceGenerator");
         }
@@ -219,12 +213,12 @@ namespace VECS
             var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Generate Irradiance");
 
-            Irradiance_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
+            Irradiance_CubeMap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
 
             VkRenderingAttachmentInfo colourAttachments = new()
             {
-                imageView = Irradiance_Cubemap._imageView,
-                imageLayout = Irradiance_Cubemap._imageLayout,
+                imageView = Irradiance_CubeMap._imageView,
+                imageLayout = Irradiance_CubeMap._imageLayout,
                 loadOp = VkAttachmentLoadOp.Clear,
                 storeOp = VkAttachmentStoreOp.Store,
                 clearValue = new(0.0f, 0.0f, 0.0f, 0.0f)
@@ -232,7 +226,7 @@ namespace VECS
 
             VkRenderingInfo renderingInfo = new()
             {
-                renderArea = new(0, 0, (uint)Irradiance_Cubemap.Width, (uint)Irradiance_Cubemap.Height),
+                renderArea = new(0, 0, (uint)Irradiance_CubeMap.Width, (uint)Irradiance_CubeMap.Height),
                 layerCount = 1,
                 colorAttachmentCount = 1,
                 pColorAttachments = &colourAttachments,
@@ -257,7 +251,7 @@ namespace VECS
 
             VkViewport viewport = new(0, 0, IRRADIANCE_DIMENTIONS, IRRADIANCE_DIMENTIONS, 0.0f, 1.0f);
             VkRect2D scissor = new(0, 0, IRRADIANCE_DIMENTIONS, IRRADIANCE_DIMENTIONS);
-            var persectve = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, IRRADIANCE_DIMENTIONS);
+            var perspective = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, IRRADIANCE_DIMENTIONS);
 
             Irradiance_Generator.PushConstants.SetPushConstantFloat("floatA", 0, (2.0f * MathF.PI) / 180.0f);
             Irradiance_Generator.PushConstants.SetPushConstantFloat("floatB", 0, (0.5f * MathF.PI) / 64.0f);
@@ -265,34 +259,34 @@ namespace VECS
 
             for (int i = 0; i < 6; i++)
             {
-                colourAttachments.imageView = Irradiance_Cubemap.FaceImageViews[i];
+                colourAttachments.imageView = Irradiance_CubeMap.FaceImageViews[i];
                 GraphicsDevice.DeviceAPI.vkCmdBeginRendering(commandBuffer, &renderingInfo);
                 GraphicsDevice.DeviceAPI.vkCmdSetViewport(commandBuffer, 0, viewport);
                 GraphicsDevice.DeviceAPI.vkCmdSetScissor(commandBuffer, 0, scissor);
 
-                Irradiance_Generator.PushConstants.SetPushConstantMatrix4x4("mvp", 0, matrices[i] * persectve);
+                Irradiance_Generator.PushConstants.SetPushConstantMatrix4x4("mvp", 0, matrices[i] * perspective);
                 Irradiance_Generator.BindAll(commandBuffer, 0);
                 Skybox.Cube.SimpleBindAndDraw(commandBuffer);
 
                 GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             }
-            Irradiance_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            Irradiance_CubeMap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
 
-            Irradiance_Cubemap.RegenerateMipMaps(commandBuffer);
+            Irradiance_CubeMap.RegenerateMipMaps(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        public unsafe void Generate_Prefiltered_Cubemap(RendererFrameInfo frameInfo)
+        public unsafe void Generate_Prefiltered_CubeMap(RendererFrameInfo frameInfo)
         {
             var commandBuffer = frameInfo.CommandBuffer;
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Generate PrefilteredSkybox");
 
-            Prefiltered_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
+            Prefiltered_CubeMap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ColorAttachmentOptimal);
 
             VkRenderingAttachmentInfo colourAttachments = new()
             {
-                imageView = Prefiltered_Cubemap._imageView,
-                imageLayout = Prefiltered_Cubemap._imageLayout,
+                imageView = Prefiltered_CubeMap._imageView,
+                imageLayout = Prefiltered_CubeMap._imageLayout,
                 loadOp = VkAttachmentLoadOp.Clear,
                 storeOp = VkAttachmentStoreOp.Store,
                 clearValue = new(0.0f, 0.0f, 0.0f, 0.0f)
@@ -300,7 +294,7 @@ namespace VECS
 
             VkRenderingInfo renderingInfo = new()
             {
-                renderArea = new(0, 0, (uint)Prefiltered_Cubemap.Width, (uint)Prefiltered_Cubemap.Height),
+                renderArea = new(0, 0, (uint)Prefiltered_CubeMap.Width, (uint)Prefiltered_CubeMap.Height),
                 layerCount = 1,
                 colorAttachmentCount = 1,
                 pColorAttachments = &colourAttachments,
@@ -325,7 +319,7 @@ namespace VECS
 
             VkViewport viewport = new(0, 0, PREFILTERED_CUBE_DIMENTIONS, PREFILTERED_CUBE_DIMENTIONS, 0.0f, 1.0f);
             VkRect2D scissor = new(0, 0, PREFILTERED_CUBE_DIMENTIONS, PREFILTERED_CUBE_DIMENTIONS);
-            var persectve = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, PREFILTERED_CUBE_DIMENTIONS);
+            var perspective = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI * 0.5f, 1.0f, 0.1f, PREFILTERED_CUBE_DIMENTIONS);
 
             Prefiltered_Generator.PushConstants.SetPushConstantFloat("floatA", 0, (2.0f * MathF.PI) / 180.0f);
             Prefiltered_Generator.PushConstants.SetPushConstantUInt("numSamples", 0, 32);
@@ -333,20 +327,20 @@ namespace VECS
 
             for (int i = 0; i < 6; i++)
             {
-                colourAttachments.imageView = Prefiltered_Cubemap.FaceImageViews[i];
+                colourAttachments.imageView = Prefiltered_CubeMap.FaceImageViews[i];
                 GraphicsDevice.DeviceAPI.vkCmdBeginRendering(commandBuffer, &renderingInfo);
                 GraphicsDevice.DeviceAPI.vkCmdSetViewport(commandBuffer, 0, viewport);
                 GraphicsDevice.DeviceAPI.vkCmdSetScissor(commandBuffer, 0, scissor);
                 
-                Prefiltered_Generator.PushConstants.SetPushConstantMatrix4x4("mvp", 0, matrices[i] * persectve);
+                Prefiltered_Generator.PushConstants.SetPushConstantMatrix4x4("mvp", 0, matrices[i] * perspective);
                 Prefiltered_Generator.BindAll(commandBuffer, 0);
                 Skybox.Cube.SimpleBindAndDraw(commandBuffer);
 
                 GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             }
-            Prefiltered_Cubemap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
+            Prefiltered_CubeMap.SetImageLayoutAuto(commandBuffer, VkImageLayout.ShaderReadOnlyOptimal);
 
-            Prefiltered_Cubemap.RegenerateMipMaps(commandBuffer);
+            Prefiltered_CubeMap.RegenerateMipMaps(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
     }

@@ -24,16 +24,16 @@ namespace VECS.LowLevel
     public class CommandBufferManager : IDisposable
     {
         private const int INITIAL_ALLOCATION_COUNT = 1;
-        private readonly int _ownerTheadId;
+        private readonly int _ownerThreadId;
         public VkCommandPool CommandPool;
 
         private int _lastFrameIndex = -1;
         private uint PrimaryCounter;
         private uint SecondaryCounter;
-        private VkCommandBuffer[][] _primaryCommandBuffers;
-        private  VkCommandBuffer[][] _secondaryCommandBuffers;
+        private readonly VkCommandBuffer[][] _primaryCommandBuffers;
+        private readonly VkCommandBuffer[][] _secondaryCommandBuffers;
 
-        private ConcurrentQueue<VkCommandBuffer> _pendingSingleTimeSubmits = [];
+        private readonly ConcurrentQueue<VkCommandBuffer> _pendingSingleTimeSubmits = [];
 
         public bool Allocated = false;
 
@@ -43,7 +43,7 @@ namespace VECS.LowLevel
 
         public CommandBufferManager()
         {
-            _ownerTheadId = Environment.CurrentManagedThreadId;
+            _ownerThreadId = Environment.CurrentManagedThreadId;
             VkCommandPoolCreateInfo commandPoolCreateInfo = new()
             {
                 queueFamilyIndex = GraphicsDevice.PhysicalQueueFamilies.graphicsFamily,
@@ -109,7 +109,7 @@ namespace VECS.LowLevel
             GraphicsDevice.DeviceAPI.vkAllocateCommandBuffer(CommandPool, VkCommandBufferLevel.Primary, out VkCommandBuffer commandBuffer).CheckResult("Failed to allocate command buffer!");
             GraphicsDevice.DeviceAPI.vkBeginCommandBuffer(commandBuffer, VkCommandBufferUsageFlags.OneTimeSubmit).CheckResult("Failed to begin command buffer!");
 
-            return new(commandBuffer, _ownerTheadId);
+            return new(commandBuffer, _ownerThreadId);
         }
 
         public VkCommandBuffer GetNextCommandBuffer(int frameIndex, VkCommandBufferLevel commandBufferLevel)

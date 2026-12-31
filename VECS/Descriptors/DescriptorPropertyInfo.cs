@@ -21,8 +21,8 @@ namespace VECS
         public readonly uint Columns;
         public readonly bool VariableArraySize;
         public readonly bool FixedArray;
-        public readonly uint ArrayDimentions;
-        public readonly uint[] ArrayDimentionSizes;
+        public readonly uint ArrayDimensions;
+        public readonly uint[] ArrayDimensionSizes;
         public readonly DescriptorPropertyInfo[] Members;
         public readonly VkImageViewType ImageType;
         // public readonly bool ImageArray;
@@ -64,10 +64,10 @@ namespace VECS
                         }
                         if (CachedArraySize == 0)
                         {
-                            CachedArraySize = ArrayDimentionSizes[0] * CachedMemberSize;
-                            for (int i = 1; i < ArrayDimentions; i++)
+                            CachedArraySize = ArrayDimensionSizes[0] * CachedMemberSize;
+                            for (int i = 1; i < ArrayDimensions; i++)
                             {
-                                CachedArraySize *= ArrayDimentionSizes[i];
+                                CachedArraySize *= ArrayDimensionSizes[i];
                             }
                         }
                         if(CachedArraySize == 0 && FixedArray)
@@ -85,10 +85,10 @@ namespace VECS
                         }
                         if (CachedArraySize == 0)
                         {
-                            CachedArraySize = ArrayDimentionSizes[0] * CachedMemberSize;
-                            for (int i = 1; i < ArrayDimentions; i++)
+                            CachedArraySize = ArrayDimensionSizes[0] * CachedMemberSize;
+                            for (int i = 1; i < ArrayDimensions; i++)
                             {
-                                CachedArraySize *= ArrayDimentionSizes[i];
+                                CachedArraySize *= ArrayDimensionSizes[i];
                             }
                         }
                         return CachedArraySize;
@@ -131,12 +131,12 @@ namespace VECS
             Offset = offset;
             PaddedSize = paddedSize;
             Members = [.. children];
-            ArrayDimentions = arrayTraits.dims_count;
-            ArrayDimentionSizes = new uint[arrayTraits.dims_count];
+            ArrayDimensions = arrayTraits.dims_count;
+            ArrayDimensionSizes = new uint[arrayTraits.dims_count];
             FixedArray = true;
             for (uint i = 0; i < arrayTraits.dims_count; i++)
             {
-                ArrayDimentionSizes[i] = arrayTraits.dims[i];
+                ArrayDimensionSizes[i] = arrayTraits.dims[i];
             }
 
             MemberMap = new(Members.Length);
@@ -158,12 +158,12 @@ namespace VECS
             Offset = member.offset;
             PaddedSize = member.padded_size;
             Members = [];
-            ArrayDimentions = member.array.dims_count;
-            ArrayDimentionSizes = new uint[member.array.dims_count];
+            ArrayDimensions = member.array.dims_count;
+            ArrayDimensionSizes = new uint[member.array.dims_count];
             FixedArray = true;
             for (uint i = 0; i < member.array.dims_count; i++)
             {
-                ArrayDimentionSizes[i] = member.array.dims[i];
+                ArrayDimensionSizes[i] = member.array.dims[i];
             }
 
             MemberMap = [];
@@ -192,8 +192,8 @@ namespace VECS
                 PaddedSize = memberSize;
             }
 
-            ArrayDimentions = 1;
-            ArrayDimentionSizes = [1];
+            ArrayDimensions = 1;
+            ArrayDimensionSizes = [1];
             VariableArraySize = true;
 
             MemberMap = new(Members.Length);
@@ -239,7 +239,7 @@ namespace VECS
                 SpvDim.Dim2D => VkImageViewType.Image2D,
                 SpvDim.Dim3D => VkImageViewType.Image3D,
                 SpvDim.Cube => VkImageViewType.ImageCube,
-                _ => throw new NotImplementedException($"Image dimention {imageTraits.dim} is not implemented for descriptor variables"),
+                _ => throw new NotImplementedException($"Image dimension {imageTraits.dim} is not implemented for descriptor variables"),
             };
 
             if (imageTraits.arrayed != 0)

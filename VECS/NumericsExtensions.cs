@@ -12,49 +12,49 @@ namespace System.Numerics
         public static readonly Vector3 Epsilon = new(float.Epsilon);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static float Rsqrt(float x)
+        public static float RSqrt(float x)
         {
             return 1f / MathF.Sqrt(x);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool Isfinite(float x)
+        public static bool IsFinite(float x)
         {
             return Math.Abs(x) < float.PositiveInfinity;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static int Asint(float x)
+        public unsafe static int AsInt(float x)
         {
             return *(int*)(&x);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static uint Asuint(float x)
+        public unsafe static uint As_uint(float x)
         {
             return *(uint*)(&x);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static int Asint(uint x)
+        public unsafe static int As_int(uint x)
         {
             return *(int*)(&x);
         }
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static Vector4UInt Asuint(Vector4 x)
+        public unsafe static Vector4UInt As_uint(Vector4 x)
         {
             return *(Vector4UInt*)(&x);
         }
 
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static float Asfloat(uint x)
+        public unsafe static float As_float(uint x)
         {
             return *(float*)(&x);
         }
 
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public unsafe static Vector4 Asfloat(Vector4UInt x)
+        public unsafe static Vector4 As_float(Vector4UInt x)
         {
             return *(Vector4*)(&x);
         }
@@ -64,14 +64,14 @@ namespace System.Numerics
         {
             float x = Vector3.Dot(forward, forward);
             float num = Vector3.Dot(up, up);
-            forward *= Rsqrt(x);
-            up *= Rsqrt(num);
+            forward *= RSqrt(x);
+            up *= RSqrt(num);
             Vector3 float5 = Vector3.Cross(up, forward);
             float num2 = Vector3.Dot(float5, float5);
-            float5 *= Rsqrt(num2);
+            float5 *= RSqrt(num2);
             float num3 = Math.Min(Math.Min(x, num), num2);
             float num4 = Math.Max(Math.Max(x, num), num2);
-            bool test = num3 > 1E-35f && num4 < 1E+35f && Isfinite(x) && Isfinite(num) && Isfinite(num2);
+            bool test = num3 > 1E-35f && num4 < 1E+35f && IsFinite(x) && IsFinite(num) && IsFinite(num2);
             return Select(new Vector4(0f, 0f, 0f, 1f), FromMatrix3x3(new Matrix3x3(float5, Vector3.Cross(forward, float5), forward)).AsVector4(), new(test)).AsQuaternion();
         }
 
@@ -128,15 +128,15 @@ namespace System.Numerics
             Vector3 c = m.c0;
             Vector3 c2 = m.c1;
             Vector3 c3 = m.c2;
-            uint num = Asuint(c.X) & 0x80000000u;
-            float x = c2.Y + Asfloat(Asuint(c3.Z) ^ num);
+            uint num = As_uint(c.X) & 0x80000000u;
+            float x = c2.Y + As_float(As_uint(c3.Z) ^ num);
             Vector4UInt uint5 = new((int)num >> 31);
-            Vector4UInt uint6 = new(Asint(x) >> 31);
+            Vector4UInt uint6 = new(AsInt(x) >> 31);
             float x2 = 1f + Math.Abs(c.X);
             Vector4UInt uint7 = new Vector4UInt(0u, 2147483648u, 2147483648u, 2147483648u) ^ (uint5 & new Vector4UInt(0u, 2147483648u, 0u, 2147483648u)) ^ (uint6 & new Vector4UInt(2147483648u, 2147483648u, 2147483648u, 0u));
-            Vector4 value = new Vector4(x2, c.Y, c3.X, c2.Z) + Asfloat(Asuint(new Vector4(x, c2.X, c.Z, c3.Y)) ^ uint7);
-            value = Asfloat((Asuint(value) & ~uint5) | (Asuint(value.ZWXY()) & uint5));
-            value = Asfloat((Asuint(value.WZYX()) & ~uint6) | (Asuint(value) & uint6));
+            Vector4 value = new Vector4(x2, c.Y, c3.X, c2.Z) + As_float(As_uint(new Vector4(x, c2.X, c.Z, c3.Y)) ^ uint7);
+            value = As_float((As_uint(value) & ~uint5) | (As_uint(value.ZWXY()) & uint5));
+            value = As_float((As_uint(value.WZYX()) & ~uint6) | (As_uint(value) & uint6));
             value = Vector4.Normalize(value);
 
             return value.AsQuaternion();

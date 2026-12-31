@@ -10,8 +10,8 @@ namespace VECS.ECS
     /// <summary>
     /// Entity World.
     /// 
-    /// Theoretcially possible to have mulitple entity worlds.
-    /// By default a transform and camrea system will exist inside a new world.
+    /// Theoretically possible to have multiple entity worlds.
+    /// By default a transform and camera system will exist inside a new world.
     /// 
     /// </summary>
     public sealed class World : IDisposable
@@ -24,7 +24,7 @@ namespace VECS.ECS
         private readonly PhysicsWorld _physicsSimulation;
         private readonly List<SystemBase> _systems;
 
-        private readonly UnitySystemGroup _systemGroup;
+        private readonly SystemGroup _systemGroup;
 
         public EntityManager EntityManager => _entityManager;
         public PhysicsWorld Simulation => _physicsSimulation;
@@ -50,7 +50,7 @@ namespace VECS.ECS
             CreateSystem<GenericRenderSystem>();
             CreateSystem<DebugDrawUtilities>();
             //CreateSystem<PlanarReflections>();
-            CreateSystem<CubemapRelfections>();
+            CreateSystem<CubeMapReflections>();
 
             _physicsSimulation = new PhysicsWorld(this, PhysicsSettings.Default);
             // default systems
@@ -87,7 +87,7 @@ namespace VECS.ECS
         /// Added a system instance to this world.
         /// No duplicate system types are allowed and won't be added, will return existing instance of type if it already exists.
         /// 
-        /// this is able ot differatiant between System Base and Presentation System Base and will bucket accordingly
+        /// this is able to differentiate between System Base and Presentation System Base and will bucket accordingly
         /// 
         /// </summary>
         /// <typeparam name="T"></typeparam>
@@ -118,7 +118,7 @@ namespace VECS.ECS
         }
 
         /// <summary>
-        /// Logical update for Systembases and PresentationSystems
+        /// Logical update for SystemBases and PresentationSystems
         /// </summary>
         /// 
 
@@ -126,7 +126,7 @@ namespace VECS.ECS
         {
             _systemGroup.SortSystems();
             _physicsSimulation.FixedUpdate();
-            _entityManager.DiryQueries();
+            _entityManager.DirtyQueries();
             //_systems.ForEach(s => s.OnFixedUpdate(_entityManager));
             _systemGroup.OnFixedUpdate(_entityManager);
         }
@@ -140,7 +140,7 @@ namespace VECS.ECS
         internal void OnUpdate()
         {
             _systemGroup.SortSystems();
-            _entityManager.DiryQueries();
+            _entityManager.DirtyQueries();
             //_systems.ForEach(s => s.OnUpdate(_entityManager));
             _systemGroup.OnUpdate(_entityManager);
         }

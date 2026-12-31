@@ -1,6 +1,6 @@
 namespace VECS
 {
-    public struct SubmeshMeshletData
+    public struct SubMeshMeshletData
     {
         public int MeshletOffset;
         public int MeshletCount;
@@ -9,9 +9,9 @@ namespace VECS
         public int VertexOffset;
         public int TriangleOffset;
 
-        public SubmeshMeshletData(){}
+        public SubMeshMeshletData(){}
 
-        public SubmeshMeshletData(uint meshletCount)
+        public SubMeshMeshletData(uint meshletCount)
         {
             MeshletCount = (int)meshletCount;
             TriangleCount = MeshletCount * (int)MeshExtensions.MAX_MESHLET_TRIS * 3;

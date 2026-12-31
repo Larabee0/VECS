@@ -43,9 +43,9 @@ namespace VECS
         private bool _disposed = false;
 
         public bool NoAllocStorageBuffers => _noAllocStorageBuffers;
-        public uint UnifromBufferSize => _uniformSize;
+        public uint UniformBufferSize => _uniformSize;
         public VkBufferUsageFlags UniformBufferFlags => _uniformBufferFlags;
-        public uint UnifromBufferOffset => _uniformOffset;
+        public uint UniformBufferOffset => _uniformOffset;
         public int BindingCount => _bindingCount;
         public uint StorageBufferCount => _storageBufferCount;
         public uint ImageCount => _imageCount;
@@ -54,9 +54,6 @@ namespace VECS
         public bool HasImages => _imageCount > 0;
 
         public bool ForMeshShader => _forMeshShader;
-
-
-        //public DescriptorBinding[] DescriptorBindings => _descriptorBindings;
 
         internal uint[] SetUniformBufferOffsets => _internalUniformBufferOffsets;
 
@@ -67,10 +64,10 @@ namespace VECS
         public DescriptorBuffer[] DescriptorBuffers => _descriptorBuffers;
         public SwapChainBuffer[] StorageBuffers => _storageBuffers;
 
-        public DescriptorSetInfo(VkDescriptorSetLayout layout, DescriptorBinding[] bindings, bool preventStorageBuffersAllocation, uint uniformOffset, uint intialVariantCount = GraphicsPipeline.MAX_VARIANTS, bool meshShader = false)
+        public DescriptorSetInfo(VkDescriptorSetLayout layout, DescriptorBinding[] bindings, bool preventStorageBuffersAllocation, uint uniformOffset, uint initialVariantCount = GraphicsPipeline.MAX_VARIANTS, bool meshShader = false)
         {
             _uniformOffset = uniformOffset;
-            _uniformCount = intialVariantCount;
+            _uniformCount = initialVariantCount;
             _noAllocStorageBuffers = preventStorageBuffersAllocation;
             _forMeshShader = meshShader;
             _noAllocStorageBuffers |= meshShader;
@@ -114,7 +111,7 @@ namespace VECS
             }
 
             CreateDescriptorBufferHostBuffer();
-            SetDiscriptorBufferHostBuffer();
+            SetDescriptorBufferHostBuffer();
 
             if (_storageBufferCount > 0)
             {
@@ -154,14 +151,14 @@ namespace VECS
 
         private unsafe void CreateDescriptorBufferHostBuffer()
         {
-            var totalallocationSize = _descriptorBuffers[0].AllocationSize * SwapChain.MAX_CONCURRENT_FRAMES_UINT;
+            var totalAllocationSize = _descriptorBuffers[0].AllocationSize * SwapChain.MAX_CONCURRENT_FRAMES_UINT;
 
-            _descriptorBufferHostPtr = (byte*)NativeMemory.AlignedAlloc(totalallocationSize, (uint)GPUBufferExtensions.GetAlignment(_descriptorBuffers[0].AlignedSize));
+            _descriptorBufferHostPtr = (byte*)NativeMemory.AlignedAlloc(totalAllocationSize, (uint)GPUBufferExtensions.GetAlignment(_descriptorBuffers[0].AlignedSize));
 
-            NativeMemory.Fill(_descriptorBufferHostPtr, totalallocationSize, 0);
+            NativeMemory.Fill(_descriptorBufferHostPtr, totalAllocationSize, 0);
         }
 
-        private unsafe void SetDiscriptorBufferHostBuffer()
+        private unsafe void SetDescriptorBufferHostBuffer()
         {
             var allocationSize = _descriptorBuffers[0].AllocationSize;
             for (uint frameIndex = 0; frameIndex < SwapChain.MAX_CONCURRENT_FRAMES; frameIndex++)
@@ -193,7 +190,7 @@ namespace VECS
 
         private bool CreateBindingBuffers(DescriptorBinding[] bindings)
         {
-            bool hasStoragebuffers = false;
+            bool hasStorageBuffers = false;
             for (int i = 0, b = 0; i < bindings.Length; i++)
             {
                 var binding = bindings[i];
@@ -214,7 +211,7 @@ namespace VECS
                             buffer.SetDebugName($"DEFAULT_STORAGE_BUFFER_Set_{binding.DescriptorSetIndex}_Binding_{binding.BindPoint}_{binding.Name}");
                         }
                     }
-                    hasStoragebuffers = true;
+                    hasStorageBuffers = true;
                     _storageBuffers[b] = buffer;
                     _bindPointToBufferIndex.Add(binding.BindPoint, b);
                     b++;
@@ -230,7 +227,7 @@ namespace VECS
                 }
             }
 
-            return hasStoragebuffers;
+            return hasStorageBuffers;
         }
 
         private void CreateBindingImages(DescriptorBinding[] bindings)
@@ -294,7 +291,7 @@ namespace VECS
 
                 _descriptorBufferHostPtr = (byte*)GPUBufferExtensions.AlignedRealloc(_descriptorBufferHostPtr, oldSize, newSize, alignment);
 
-                SetDiscriptorBufferHostBuffer();
+                SetDescriptorBufferHostBuffer();
             }
         }
 

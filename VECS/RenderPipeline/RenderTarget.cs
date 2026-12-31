@@ -13,7 +13,7 @@ namespace VECS
         DepthStencil
     }
 
-    public readonly struct RenderTargetDefintion
+    public readonly struct RenderTargetDefinition
     {
         public readonly string Name;
         public readonly int ShaderPropertyId;
@@ -25,14 +25,14 @@ namespace VECS
         public readonly VkClearValue DefaultClearValue;
 
         public readonly VkSamplerAddressMode SamplerAddressMode;
-        public RenderTargetDefintion(string name)
+        public RenderTargetDefinition(string name)
         {
             Name = name;
             TargetDisplay = -1;
             SamplerAddressMode = VkSamplerAddressMode.ClampToEdge;
         }
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             VkFormat format,
             VkExtent2D extent,
@@ -44,7 +44,7 @@ namespace VECS
             AdditionalUsage = usage;
         }
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             VkFormat format,
             VkExtent2D extent,
@@ -54,7 +54,7 @@ namespace VECS
             DefaultClearValue = defaultClearValue;
         }
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             int shaderPropertyId,
             VkFormat format,
@@ -65,7 +65,7 @@ namespace VECS
             ShaderPropertyId = shaderPropertyId;
         }
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             int shaderPropertyId,
             VkFormat format,
@@ -77,7 +77,7 @@ namespace VECS
             SamplerAddressMode = addressMode;
         }
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             int shaderPropertyId,
             VkFormat format,
@@ -89,7 +89,7 @@ namespace VECS
         }
 
 
-        public RenderTargetDefintion(
+        public RenderTargetDefinition(
             string name,
             VkFormat format,
             int targetDisplay,
@@ -246,13 +246,13 @@ namespace VECS
             TargetDisplay = -1;
         }
 
-        public RenderTarget(RenderTargetDefintion value) : this(value.Name, (int)value.Extent.width,(int)value.Extent.height,value.Format,value.AdditionalUsage)
+        public RenderTarget(RenderTargetDefinition value) : this(value.Name, (int)value.Extent.width,(int)value.Extent.height,value.Format,value.AdditionalUsage)
         {
             DefaultClearValue = value.DefaultClearValue;
             TargetDisplay = value.TargetDisplay;
         }
         
-        public RenderTarget(RenderTargetDefintion value, VkExtent2D extent) : this(value.Name, (int)extent.width, (int)extent.height, value.Format, value.AdditionalUsage)
+        public RenderTarget(RenderTargetDefinition value, VkExtent2D extent) : this(value.Name, (int)extent.width, (int)extent.height, value.Format, value.AdditionalUsage)
         {
             DefaultClearValue = value.DefaultClearValue;
             TargetDisplay = value.TargetDisplay;

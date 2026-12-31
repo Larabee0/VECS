@@ -8,7 +8,6 @@ namespace VECS.LowLevel
 {
     /// <summary>
     /// Handles the SDL3 window instance and inputs.
-    /// This is also responsible for loading and initalising vulkan library
     /// </summary>
     public class SDL3Window : IWindow
     {
@@ -17,7 +16,7 @@ namespace VECS.LowLevel
         protected int _height;
         protected bool _framebufferResized = false;
         protected bool _borderMode = true;
-        protected bool _fullscreen = false;
+        protected bool _fullScreen = false;
         protected readonly bool _mainWindow;
 
         protected VkSurfaceKHR _surface;
@@ -52,10 +51,6 @@ namespace VECS.LowLevel
             InputManager = new(mainWindow);
         }
 
-        /// <summary>
-        /// initalise sdl3 and then load the vulkan library & initalise the vulkan library
-        /// </summary>
-        /// <exception cref="Exception"></exception>
         private void InitWindow()
         {
             _window = SDL.SDL_CreateWindow(_windowName, _width, _height, SDL3WindowManager.SDL_WINDOW_FLAGS);
@@ -75,7 +70,7 @@ namespace VECS.LowLevel
         }
 
         /// <summary>
-        /// called after the swapchain has been successfully recreated
+        /// called after the SwapChain has been successfully recreated
         /// </summary>
         public void ResetWindowResizedFlag()
         {
@@ -117,15 +112,15 @@ namespace VECS.LowLevel
             switch (sdlEvent.window.type)
             {
                 case SDL_EventType.WindowResized:
-                    FrameBufferResizeCallback(sdlEvent.window);
+                    FrameBufferResizeCallBack(sdlEvent.window);
                     break;
                 case SDL_EventType.WindowMoved:
-                    WindowMovedCallback(sdlEvent.window);
+                    WindowMovedCallBack(sdlEvent.window);
                     break;
             }
         }
 
-        private void WindowMovedCallback(SDL_WindowEvent window)
+        private void WindowMovedCallBack(SDL_WindowEvent window)
         {
             SDL.SDL_GetWindowPosition(_window, out int x, out int y);
 
@@ -134,10 +129,10 @@ namespace VECS.LowLevel
 
 
         /// <summary>
-        /// checks to see if the window has been resized and taht the resize requires a swapchain recreation due to frame buffer resize
+        /// checks to see if the window has been resized and that the resize requires a SwapChain recreation due to frame buffer resize
         /// </summary>
         /// <param name="window"></param>
-        protected virtual void FrameBufferResizeCallback(SDL_WindowEvent window)
+        protected virtual void FrameBufferResizeCallBack(SDL_WindowEvent window)
         {
             int newWidth = window.data1;
             int newHeight = window.data2;
@@ -156,7 +151,7 @@ namespace VECS.LowLevel
             }
         }
 
-        public void SetBordlessMode(bool borderVisible)
+        public void SetBorderlessMode(bool borderVisible)
         {
             if(_borderMode == borderVisible) return;
             _borderMode = borderVisible;
@@ -165,19 +160,19 @@ namespace VECS.LowLevel
 
         public void ToggleBorderMode()
         {
-            SetBordlessMode(!_borderMode);
+            SetBorderlessMode(!_borderMode);
         }
 
         public void ToggleFullScreenMode()
         {
-            SetFullScreen(!_fullscreen);
+            SetFullScreen(!_fullScreen);
         }
 
-        public void SetFullScreen(bool isFullscreen)
+        public void SetFullScreen(bool isFullScreen)
         {
-            if(_fullscreen == isFullscreen) return;
-            _fullscreen = isFullscreen;
-            SDL.SDL_SetWindowFullscreen(_window, _fullscreen);
+            if(_fullScreen == isFullScreen) return;
+            _fullScreen = isFullScreen;
+            SDL.SDL_SetWindowFullscreen(_window, _fullScreen);
         }
 
         public virtual void Dispose()

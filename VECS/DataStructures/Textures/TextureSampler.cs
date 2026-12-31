@@ -47,7 +47,7 @@ namespace VECS
         {
             get => _samplerCreateInfo.borderColor;
         }
-        public bool UnnormalisedCoordinates
+        public bool UnNormalisedCoordinates
         {
             get => _samplerCreateInfo.unnormalizedCoordinates;
         }
@@ -94,32 +94,6 @@ namespace VECS
             GraphicsDevice.SetObjectName(VkObjectType.Sampler, _textureSampler.Handle, AssetName);
             AssetDataBase<TextureSampler>.Add(this);
         }
-
-        // public virtual VkSamplerCreateInfo GetSamplerCreateInfo()
-        // {
-        //     return new VkSamplerCreateInfo()
-        //     {
-        //         magFilter = MagFilter,
-        //         minFilter = MinFilter,
-        // 
-        //         addressModeU = WrapModeU,
-        //         addressModeV = WrapModeV,
-        //         addressModeW = WrapModeW,
-        // 
-        //         anisotropyEnable = AnisotropyEnable,
-        //         
-        //         maxAnisotropy = MaxAnisotropy,
-        // 
-        //         borderColor = BorderColour,
-        //         unnormalizedCoordinates = UnnormalisedCoordinates,
-        //         compareEnable = CompareEnable,
-        //         compareOp = CompareOp,
-        //         mipmapMode = MipMapMode,
-        //         mipLodBias = MipMapBias,
-        //         minLod = MinMipLOD,
-        //         maxLod = MaxMipLOD
-        //     };
-        // }
 
         public override void Dispose()
         {

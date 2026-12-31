@@ -151,19 +151,19 @@ namespace VECS.UI
                 {
                     directoryNameTextBlock.FontWeight = FontWeight.Bold;
                 }
-                var directorySeperator = new TextBlock(">")
+                var directorySeparator = new TextBlock(">")
                 {
                     Tag = buildUpPath,
                     FontSize = 20
                 };
-                ((SolidColorBrush)directorySeperator.Foreground).Color = Color.FromRgb(255, 255, 255);
+                ((SolidColorBrush)directorySeparator.Foreground).Color = Color.FromRgb(255, 255, 255);
                 buildUpPath = Path.Combine(buildUpPath, directoriesSplit[i]);
                 directoryNameTextBlock.Tag = buildUpPath;
-                DirectoryPath.Children.Add(directorySeperator);
+                DirectoryPath.Children.Add(directorySeparator);
                 DirectoryPath.Children.Add(directoryNameTextBlock); 
                 weakReference = new(directoryNameTextBlock);
                 ((TextBlock)weakReference.Target).MouseLeftButtonUp += (s, a) => SelectInternal((string)((TextBlock)s).Tag);
-                weakReference = new(directorySeperator);
+                weakReference = new(directorySeparator);
                 ((TextBlock)weakReference.Target).MouseLeftButtonUp += (s, a) => ListDirectoryContextMenu((TextBlock)s);
             }
         }
@@ -194,12 +194,12 @@ namespace VECS.UI
                 ((MenuItem)weakMenuItem.Target).Click += (s, a) => SelectInternal((string)((MenuItem)s).Tag);
                 items.Add(menuItem);
             }
-            var contextmenu = new ContextMenu
+            var contextMenu = new ContextMenu
             {
                 ItemsSource = items
             };
-            target.ContextMenu = contextmenu;
-            contextmenu.IsOpen = true;
+            target.ContextMenu = contextMenu;
+            contextMenu.IsOpen = true;
         }
 
         public static TreeViewItem GetDirectoryTree()

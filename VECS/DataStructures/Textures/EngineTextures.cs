@@ -9,13 +9,13 @@ namespace VECS
 {
     public static class EngineTextures
     {
-        public static Texture2D MissingTexture;
-        public static Texture2D Zeroed;
-        public static Texture2D Black;
-        public static Texture2D Gray;
-        public static Texture2D Normal;
-        public static Texture2D Red;
-        public static Texture2D White;
+        public static Texture2D FallBackTexture { get; private set; }
+        public static Texture2D Zeroed { get; private set; }
+        public static Texture2D Black { get; private set; }
+        public static Texture2D Grey { get; private set; }
+        public static Texture2D Normal { get; private set; }
+        public static Texture2D Red { get; private set; }
+        public static Texture2D White {  get; private set; }
 
         private readonly static ConcurrentDictionary<int, ITextureProvider> _engineTextures = new();
 
@@ -36,9 +36,9 @@ namespace VECS
             copyFrom[14] = pink;
             copyFrom[15] = pink;
 
-            MissingTexture = new("Fallback", 4, 4, VkFormat.R8G8B8A8Unorm, VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.Sampled | VkImageUsageFlags.Storage, true);
-            MissingTexture.CopyFromArray(copyFrom);
-            MissingTexture.CreateHostBuffer(false);
+            FallBackTexture = new("FallBack", 4, 4, VkFormat.R8G8B8A8Unorm, VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc | VkImageUsageFlags.Sampled | VkImageUsageFlags.Storage, true);
+            FallBackTexture.CopyFromArray(copyFrom);
+            FallBackTexture.CreateHostBuffer(false);
 
             Array.Fill(copyFrom, Colour.Clear);
             Zeroed = new("Clear", 4, 4);
@@ -48,11 +48,11 @@ namespace VECS
             Black = new("Black", 4, 4);
             Black.CopyFromArray(copyFrom);
 
-            Array.Fill(copyFrom, new Vector4(0.5f, 0.5f, 0.5f, 1f).ToVkColor());
-            Gray = new("Gray", 4, 4);
-            Gray.CopyFromArray(copyFrom);
+            Array.Fill(copyFrom, new Vector4(0.5f, 0.5f, 0.5f, 1f).ToVkColour());
+            Grey = new("Grey", 4, 4);
+            Grey.CopyFromArray(copyFrom);
 
-            Array.Fill(copyFrom, new Vector4(0.5f, 0.5f, 1f, 1f).ToVkColor());
+            Array.Fill(copyFrom, new Vector4(0.5f, 0.5f, 1f, 1f).ToVkColour());
             Normal = new("Normal", 4, 4);
             Normal.CopyFromArray(copyFrom);
 
@@ -78,7 +78,7 @@ namespace VECS
         {
             if (!_engineTextures.TryAdd(propertyId, texture))
             {
-                throw new ArgumentException($"Key {propertyId} already exists in the enginetexture dictionary, use Updatetexture to replace it");
+                throw new ArgumentException($"Key {propertyId} already exists in the engineTexture dictionary, use UpdateTexture to replace it");
             }
         }
 
@@ -89,7 +89,7 @@ namespace VECS
                 existing.SetTexture(texture, index);
                 return;
             }
-            throw new KeyNotFoundException($"Key {propertyId} has no texture assocaited with it, use Addtexture to add it");
+            throw new KeyNotFoundException($"Key {propertyId} has no texture associated with it, use AddTexture to add it");
         }
 
         public static void AddOrUpdateTexture(int propertyId, ITextureProvider texture)

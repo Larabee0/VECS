@@ -1,6 +1,4 @@
-﻿using VECS.ECS;
-
-namespace VECS.ECS.Physics
+﻿namespace VECS.ECS.Physics
 {
     public  struct UpdateBodyDescTag : IComponent
     {

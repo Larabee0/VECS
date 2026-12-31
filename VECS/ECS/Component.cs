@@ -1,7 +1,7 @@
 ﻿namespace VECS.ECS
 {
     /// <summary>
-    /// interface defines a component. Component implmenetation must define a static ComponentId
+    /// interface defines a component. Component implementation must define a static ComponentId
     /// This should be marked abstract when generating new components otherwise this is not enforced.
     /// </summary>
     public interface IComponent

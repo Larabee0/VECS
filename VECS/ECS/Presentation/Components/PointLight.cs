@@ -28,8 +28,8 @@ namespace VECS.ECS.Presentation
         TwoFiftySix,
         FiveTwelve,
         TenTwentyFour,
-        TwentyFourtyEight,
-        FouryNinteySix,
+        TwentyFortyEight,
+        FortyNinetySix,
         EightOneNineTwo
     }
 
@@ -39,8 +39,8 @@ namespace VECS.ECS.Presentation
         {
             ShadowMapResolution.FiveTwelve => 512,
             ShadowMapResolution.TenTwentyFour => 1024,
-            ShadowMapResolution.TwentyFourtyEight => 2048,
-            ShadowMapResolution.FouryNinteySix => 4096,
+            ShadowMapResolution.TwentyFortyEight => 2048,
+            ShadowMapResolution.FortyNinetySix => 4096,
             ShadowMapResolution.EightOneNineTwo => 8192,
             _ => 256,
         };

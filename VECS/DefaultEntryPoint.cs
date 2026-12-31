@@ -14,8 +14,8 @@ namespace VECS
     internal static class DefaultEntryPoint
     {
         public static readonly string ProjectName = "Sponza-Renderer-Testing";
-        private static Vector3 initalCameraPos = new(-0.12f, 1.14f, -2.25f);
-        private static Vector3 initalCameraRot = TransformExtensions.DegreesToRadians(new (17.0f, 7.0f, 0.0f));// TransformExtensions.DegreesToRadians(new(0, 90, 0));
+        private static Vector3 initialCameraPos = new(-0.12f, 1.14f, -2.25f);
+        private static Vector3 initialCameraRot = TransformExtensions.DegreesToRadians(new (17.0f, 7.0f, 0.0f));// TransformExtensions.DegreesToRadians(new(0, 90, 0));
 
         private static DirectSubMesh _sphere;
 
@@ -24,7 +24,7 @@ namespace VECS
             FOV = 45,
             ClipNear = 0.5f,
             ClipFar = 75f,
-            CullMode = CullModeFlags.Fustrum | CullModeFlags.Distance// | CullModeFlags.Depth
+            CullMode = CullModeFlags.Frustum | CullModeFlags.Distance// | CullModeFlags.Depth
         };
 
         internal static int Main(string[] args)
@@ -54,7 +54,7 @@ namespace VECS
         {
             _sphere = MeshLoader.LoadModelFromFile(MeshLoader.GetMeshInDefaultPath("UV-Sphere.obj"), [new(VertexAttribute.Tangent,VertexAttributeFormat.Float4)])[0];
             CreateMainCamera();
-            //PlanrRelfection();
+            //PlanarReflection();
             //CreateCubeProbe();
             DirectionalLight();
             PointLight();
@@ -85,13 +85,13 @@ namespace VECS
             entityManager.AddComponent(probe, new MaterialProviderComponent() { Value = material.Hash, LayerFlags = RenderLayer.Default | RenderLayer.NoShadow });
         }
 
-        private static void PlanrRelfection()
+        private static void PlanarReflection()
         {
             Texture2D tex = new("SecondCamera", 512, 512, VkFormat.R16G16B16A16Sfloat, VkImageUsageFlags.Sampled | VkImageUsageFlags.ColorAttachment | VkImageUsageFlags.TransferDst | VkImageUsageFlags.TransferSrc, false);
             EntityManager entityManager = World.DefaultWorld.EntityManager;
             Entity secondaryCamera = entityManager.CreateEntity("Secondary Camera");
-            entityManager.AddComponent(secondaryCamera, new Translation() { Value = initalCameraPos });
-            entityManager.AddComponent<Rotation>(secondaryCamera, new() { Value = NumericsExtensions.CameraRotation(TransformExtensions.Rad2Deg * initalCameraRot.X, TransformExtensions.Rad2Deg * initalCameraRot.Y) });
+            entityManager.AddComponent(secondaryCamera, new Translation() { Value = initialCameraPos });
+            entityManager.AddComponent<Rotation>(secondaryCamera, new() { Value = NumericsExtensions.CameraRotation(TransformExtensions.Rad2Deg * initialCameraRot.X, TransformExtensions.Rad2Deg * initialCameraRot.Y) });
             entityManager.AddComponent(secondaryCamera, cameraPerspective);
             entityManager.AddComponent<CameraOutputOverride>(secondaryCamera, new()
             {
@@ -125,15 +125,15 @@ namespace VECS
         {
             EntityManager entityManager = World.DefaultWorld.EntityManager;
             Entity MainCamera = entityManager.CreateEntity("Main Camera");
-            entityManager.AddComponent<FreeCamera>(MainCamera, new() { AngleX = TransformExtensions.Rad2Deg * initalCameraRot.X, AngleY = TransformExtensions.Rad2Deg * initalCameraRot.Y, LookSpeed = 10f, MoveSpeed = 3f });
-            entityManager.AddComponent(MainCamera, new Translation() { Value = initalCameraPos });
-            entityManager.AddComponent<Rotation>(MainCamera, new() { Value = NumericsExtensions.CameraRotation(TransformExtensions.Rad2Deg * initalCameraRot.X,TransformExtensions.Rad2Deg * initalCameraRot.Y) });
+            entityManager.AddComponent<FreeCamera>(MainCamera, new() { AngleX = TransformExtensions.Rad2Deg * initialCameraRot.X, AngleY = TransformExtensions.Rad2Deg * initialCameraRot.Y, LookSpeed = 10f, MoveSpeed = 3f });
+            entityManager.AddComponent(MainCamera, new Translation() { Value = initialCameraPos });
+            entityManager.AddComponent<Rotation>(MainCamera, new() { Value = NumericsExtensions.CameraRotation(TransformExtensions.Rad2Deg * initialCameraRot.X,TransformExtensions.Rad2Deg * initialCameraRot.Y) });
             entityManager.AddComponent(MainCamera, cameraPerspective);
             entityManager.AddComponent<MainCamera>(MainCamera);
             return;
             MainCamera = entityManager.CreateEntity("Spot Light");
             entityManager.AddComponent(MainCamera, new Translation() { Value = new Vector3(0,1,0) });
-            entityManager.AddComponent(MainCamera, new Rotation() { Value = TransformExtensions.Euler(initalCameraRot) });
+            entityManager.AddComponent(MainCamera, new Rotation() { Value = TransformExtensions.Euler(initialCameraRot) });
             entityManager.AddComponent(MainCamera, new SpotLight()
             {
                 Ambient = new(0.1f, 0.1f, 0.1f, 1f),
@@ -154,12 +154,12 @@ namespace VECS
             entityManager.AddComponent(MainCamera, new ShadowInfo()
             {
                 UpdateBehaviour = ShadowUpdate.Always,
-                Resolution = ShadowMapResolution.TwentyFourtyEight.GetResolution(),
+                Resolution = ShadowMapResolution.TwentyFortyEight.GetResolution(),
             });
             AddRenderMeshComponents(MainCamera, EnginePipes.Unlit.Default(), 0, _sphere, entityManager, RenderLayer.Default | RenderLayer.NoShadow);
 
             //var secondCamera = entityManager.CreateEntity();
-            //entityManager.AddComponent(secondCamera, new LocalToWorld() { Value = TransformExtensions.TRS(initalCameraPos, initalCameraRot, Vector3.One) });
+            //entityManager.AddComponent(secondCamera, new LocalToWorld() { Value = TransformExtensions.TRS(initialCameraPos, initialCameraRot, Vector3.One) });
             //entityManager.AddComponent(secondCamera, cameraPerspective);
         }
 
@@ -184,7 +184,7 @@ namespace VECS
             entityManager.AddComponent(dirLight, new ShadowInfo()
             {
                 UpdateBehaviour = ShadowUpdate.Always,
-                Resolution = ShadowMapResolution.TwentyFourtyEight.GetResolution(),
+                Resolution = ShadowMapResolution.TwentyFortyEight.GetResolution(),
             });
         }
 
@@ -301,7 +301,7 @@ namespace VECS
             };
             cubearray.SaveJson();
             cubearray = TextureDefintion.Load(cubearray.FullFileName);
-            var cube = (CubemapArray)cubearray.LoadTexture();
+            var cube = (CubeMapArray)cubearray.LoadTexture();
             litTransparent.SetTexture("texSampler".GetShaderPropertyId(), cube);
             var entity = entityManager.CreateEntity();
             AddRenderMeshComponents(entity, litTransparent, 0, mesh, entityManager);

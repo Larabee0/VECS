@@ -19,7 +19,7 @@ namespace VECS
         public static float InterpolationWeight { get; private set; }
         
 
-        internal static Action FixedTimeStepCallback;
+        internal static Action FixedTimeStepCallBack;
 
         static Time()
         {
@@ -39,7 +39,7 @@ namespace VECS
             timeAccumulator += deltaTime;
             while (timeAccumulator >= FixedTimeStepDouble)
             {
-                FixedTimeStepCallback?.Invoke();
+                FixedTimeStepCallBack?.Invoke();
                 timeAccumulator -= FixedTimeStepDouble;
             }
             InterpolationWeight = (float)timeAccumulator / FixedTimeStep;

@@ -28,7 +28,6 @@ namespace VECS
         public StencilFormat StencilFormat;
 
         // Vertex Bindings/Attributes
-
         public VertexInputBindingDesc[] BindingDescriptions;
         public VertexAttributeDesc[] AttributeDescriptions;
 
@@ -272,9 +271,9 @@ namespace VECS
                 throw new FileNotFoundException("GraphicsPipeline Definition file not found", Path.GetFileName(defintionPath));
             }
 
-            string defintionRawJson = File.ReadAllText(defintionPath);
+            string definitionRawJson = File.ReadAllText(defintionPath);
 
-            var definition = JsonSerializer.Deserialize<GraphicsPipelineDefinition>(defintionRawJson, JsonHelper.IncludeFields);
+            var definition = JsonSerializer.Deserialize<GraphicsPipelineDefinition>(definitionRawJson, JsonHelper.IncludeFields);
 
             definition.ShaderModules = new ShaderModule[definition.ShaderPrograms.Length];
             for (int i = 0; i < definition.ShaderPrograms.Length; i++)

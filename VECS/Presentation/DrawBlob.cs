@@ -62,7 +62,7 @@ namespace VECS
                         VkBufferUsageFlags.IndirectBuffer |
                         VkBufferUsageFlags.StorageBuffer,
                         true);
-                _meshTaskCommands.SetDebugName("MeshTaskComamnds");
+                _meshTaskCommands.SetDebugName("MeshTaskCommands");
                 _ = new SwapChainBufferAsset("MeshTaskCommands", _meshTaskCommands);
                 EngineBuffers.AddOrUpdateEngineBuffer("taskCommands".GetShaderPropertyId(), _meshTaskCommands);
                 ShaderProperties.IgnoreUnFoundShaderProperties.Add("meshTaskCullData".GetShaderPropertyId());
@@ -74,7 +74,7 @@ namespace VECS
                     EngineBuffers.AddOrUpdateEngineBuffer("meshTaskCullData".GetShaderPropertyId(), _meshTaskCullLocalData);
                 }
             }
-            FustrumCull.Init();
+            FrustumCull.Init();
 
             GC.Collect();
         }
@@ -308,10 +308,10 @@ namespace VECS
             if (GraphicsDevice.MeshShading)
             {
                 _indirectCmdMeshTaskSrc[i].AbsMatrixIndex = (uint)i;
-                _indirectCmdMeshTaskSrc[i].MeshletStartIndex = (uint)directMesh.SubMeshMesletInfos[meshData.SubMesh].MeshletOffset;
-                _indirectCmdMeshTaskSrc[i].MeshletCount = (uint)directMesh.SubMeshMesletInfos[meshData.SubMesh].MeshletCount;
-                _indirectCmdMeshTaskSrc[i].VertexStartIndex = (uint)directMesh.SubMeshMesletInfos[meshData.SubMesh].VertexOffset;
-                _indirectCmdMeshTaskSrc[i].TriangleStartIndex = (uint)directMesh.SubMeshMesletInfos[meshData.SubMesh].TriangleOffset;
+                _indirectCmdMeshTaskSrc[i].MeshletStartIndex = (uint)directMesh.SubMeshMeshletInfos[meshData.SubMesh].MeshletOffset;
+                _indirectCmdMeshTaskSrc[i].MeshletCount = (uint)directMesh.SubMeshMeshletInfos[meshData.SubMesh].MeshletCount;
+                _indirectCmdMeshTaskSrc[i].VertexStartIndex = (uint)directMesh.SubMeshMeshletInfos[meshData.SubMesh].VertexOffset;
+                _indirectCmdMeshTaskSrc[i].TriangleStartIndex = (uint)directMesh.SubMeshMeshletInfos[meshData.SubMesh].TriangleOffset;
                 _indirectCmdMeshTaskSrc[i].LayerFlags = matProvider.LayerFlags;
             }
             _entities[i] = entity;
@@ -328,7 +328,7 @@ namespace VECS
         {
             var tex = variant.AlphaTexture ?? EngineTextures.White;
             alphaClipping.SetTexture("alphaSampler".GetShaderPropertyId(), tex);
-            alphaClipping.SetFloat("alphaProps.alphaThreshold".GetShaderPropertyId(), variant.AlphaCutoff);
+            alphaClipping.SetFloat("alphaProps.alphaThreshold".GetShaderPropertyId(), variant.AlphaCutOff);
             alphaClipping.SetFloat("alphaProps.alphaTiling".GetShaderPropertyId(), 1);
 
             alphaClipping.CullMode = VkCullModeFlags.None;

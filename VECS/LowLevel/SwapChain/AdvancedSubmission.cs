@@ -258,22 +258,22 @@ namespace VECS
         AuxiliaryDispatch = 980,
         SwapChainPrepare = 990,
         BeginPresent = 1000,
-        MAX = 1000
+        MAX = BeginPresent
     }
 
     /// <summary>
     /// Three main threads are used for generating a frame
-    /// The main thead is responsible for the application update loop and generating command buffers either directily or by scheduling other threads to generate command buffers.
+    /// The main thread is responsible for the application update loop and generating command buffers either directly or by scheduling other threads to generate command buffers.
     /// Command buffers can be submitted via <see cref="EnqueueCommandBuffer"/> from any thread at any time
     /// 
     /// The <see cref="_submitterThread"/> which runs <see cref="SubmissionThread(object)"/>, dequeues and submits command buffers whenever 
     /// it has items in <see cref="_commandBuffersToSubmit"/> AND isn't current waiting for <see cref="_submitTrigger"/> to be set
     /// Currently <see cref="_submitTrigger"/> is set whenever anything is enqueued via <see cref="EnqueueCommandBuffer"/> but this may not always be the case
     /// 
-    /// The <see cref="_swapChainSyncThread"/> runs <see cref="SwapChainSyncThread(object)"/>, schroninses to the swapchain and by extension the gpu main queue.
+    /// The <see cref="_swapChainSyncThread"/> runs <see cref="SwapChainSyncThread(object)"/>, synchronises to the SwapChain and by extension the gpu main queue.
     /// Only the main thread will be blocked by this thread, as such it aims to release it as soon as possible after incrementing the frame and "reference" timeline semaphore values.
-    /// Afterwards it queues up the swapchain present, beings acquision of the next swapchain image then waits for the frame just presented to finish rendering (but not presenting) before incrementing
-    /// the "true" semaphore value and signaling the gpu to start executing work once again
+    /// Afterwards it queues up the SwapChain present, beings acquisition  of the next SwapChain image then waits for the frame just presented to finish rendering (but not presenting) before incrementing
+    /// the "true" semaphore value and signalling the gpu to start executing work once again
     /// 
     /// </summary>
     public static class AdvancedSubmission
@@ -331,7 +331,7 @@ namespace VECS
             _submitTrigger = new(false);
             _swapChainSyncThread = new(SwapChainSyncThread)
             {
-                Name = "VECS Swap Chain Syncroniser",
+                Name = "VECS Swap Chain Synchroniser",
                 IsBackground = true
             };
             _submitterThread = new(SubmissionThread)
@@ -373,8 +373,8 @@ namespace VECS
             {
                 swapchain = swapChain.SwapChain,
                 timeout = SwapChain.SEMAPHORE_TIME_OUT,
-                semaphore = swapChain.AcquiredImageReadySemaBINARY[imageIndex],
-                deviceMask = 0 | (1 << /* 1st subdevice index*/0)
+                semaphore = swapChain.AcquiredImageReadySemaphoreBINARY[imageIndex],
+                deviceMask = 0 | (1 << /* 1st sub device index*/0)
             };
 
             var result = GraphicsDevice.DeviceAPI.vkAcquireNextImage2KHR(&acquireInfo, swapChain.CurrentImageIndex);
@@ -461,13 +461,12 @@ namespace VECS
             Interlocked.Exchange(ref SwapChain._currentFrame, nextFrameToAcquire);
             Interlocked.Increment(ref SwapChain._currentSemaphoreValue);
 
-            // unblock main thread as early as possible when the frame is consdiered "submitted"
+            // unblock main thread as early as possible when the frame is considered "submitted"
             _swapChainSyncThreadControlled.Set();
 
-            // preapre swapchains for present by copying the output textures to them
+            // prepare SwapChains for present by copying the output textures to them
             PrepareAndPresentSwapChainImages(frameIndex, _timelineSemaphore.SemaphoreValue, currentImageIndex, currentAcquireSemaphoreIndex);
 
-            //_timelineSemaphore.SignalTimelineFromHost((ulong)TimelineGuide.StartQueue);
             // get the next frame to present
             AcquireFrame(SwapChain.MainSwapChainData, nextFrameToAcquire);
 
@@ -501,7 +500,7 @@ namespace VECS
                 },
                 new()
                 {
-                    semaphore = SwapChain.MainSwapChainData.AcquiredImageReadySemaBINARY[acquireImageSemaphoreIndex],
+                    semaphore = SwapChain.MainSwapChainData.AcquiredImageReadySemaphoreBINARY[acquireImageSemaphoreIndex],
                     stageMask = VkPipelineStageFlags2.AllCommands
                 },
                 // signal,
@@ -513,7 +512,7 @@ namespace VECS
                 },
                 new()
                 {
-                    semaphore = SwapChain._renderCompleteSemaBINARY[imageIndex],
+                    semaphore = SwapChain._renderCompleteSemaphoreBINARY[imageIndex],
                     stageMask = VkPipelineStageFlags2.AllCommands
                 }
             );
@@ -587,11 +586,11 @@ namespace VECS
             //Console.WriteLine("Wait {0} | Signal {1}", submission.WaitSemaphore0.value, submission.SignalSemaphore0.value);
             unsafe
             {
-                fixed (VkSemaphoreSubmitInfo* pSemaSubInfo = semaphoreSubmitInfos)
+                fixed (VkSemaphoreSubmitInfo* pSemaphoreSubInfo = semaphoreSubmitInfos)
                 {
                     submitInfo.pCommandBufferInfos = &bufferSubmitInfo;
-                    submitInfo.pWaitSemaphoreInfos = pSemaSubInfo;
-                    submitInfo.pSignalSemaphoreInfos = pSemaSubInfo + waits;
+                    submitInfo.pWaitSemaphoreInfos = pSemaphoreSubInfo;
+                    submitInfo.pSignalSemaphoreInfos = pSemaphoreSubInfo + waits;
                     GraphicsDevice.DeviceAPI.vkQueueSubmit2KHR(GraphicsDevice.MainQueue, 1, &submitInfo, submission.Item1.Fence).CheckResult("Failed to submit graphics queue!");
                     submission.Item2.Set();
                     _freeSubmitReleases.Enqueue(submission.Item2);
@@ -602,7 +601,7 @@ namespace VECS
         public static void EnqueueGraphicsQueue(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset, string label)
         {
             Debug.Assert(waitOffset < signalOffset, "Relative Signal cannot be less than relative wait!");
-            var submitInfo = GetEnqueuInfo(commandBuffer, semaphoreValue, waitOffset, signalOffset);
+            var submitInfo = GetEnqueueInfo(commandBuffer, semaphoreValue, waitOffset, signalOffset);
             EnqueueCommandBuffer(submitInfo);
         }
 
@@ -611,7 +610,7 @@ namespace VECS
             EnqueueCommandBuffer(submitInfo);
         }
 
-        public static CommandBufferSubmitInfo GetEnqueuInfo(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset)
+        public static CommandBufferSubmitInfo GetEnqueueInfo(VkCommandBuffer commandBuffer, ulong semaphoreValue, ulong waitOffset, ulong signalOffset)
         {
             Debug.Assert(waitOffset < signalOffset, "Relative Signal cannot be less than relative wait!");
             return CommandBufferSubmitInfo.WaitSignal(
@@ -634,12 +633,12 @@ namespace VECS
         public unsafe static bool QueuePresent(SwapChainData swapChain, uint imageIndex)
         {
             SwapChainData swapChainData = swapChain;
-            VkSwapchainKHR swapchains = swapChainData.SwapChain;
-            VkSemaphore waitSemaphore = SwapChain._renderCompleteSemaBINARY[imageIndex];
+            VkSwapchainKHR swapChains = swapChainData.SwapChain;
+            VkSemaphore waitSemaphore = SwapChain._renderCompleteSemaphoreBINARY[imageIndex];
             VkPresentInfoKHR presentInfo = new()
             {
                 swapchainCount = 1,
-                pSwapchains = &swapchains,
+                pSwapchains = &swapChains,
                 waitSemaphoreCount = 1,
                 pWaitSemaphores = &waitSemaphore,
                 pImageIndices = &imageIndex
@@ -654,7 +653,7 @@ namespace VECS
                 return false;
             }
 
-            result.CheckResult("Could not present the image to the swapchain!");
+            result.CheckResult("Could not present the image to the SwapChain!");
             return true;
         }
     }
