@@ -412,10 +412,10 @@ namespace VECS
             _targetCamera = (uint)Math.Max(0, cameraIndex);
         }
 
-        internal void ExecuteDraws(SwapChainBuffer<VECSDrawIndexIndirectCommand> indirectCmds, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
+        internal void ExecuteDraws(SwapChainBuffer<VECSDrawIndexIndirectCommand> indirectCmds, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All)
         {
             drawMode = drawMode.NormalizeForMeshShading();
-            if (drawMode == DrawType.None) return;
+            if (drawMode == DrawMode.None) return;
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Draw {AssetName} Queue");
             // draw batches/draw calls do not align
 
@@ -425,12 +425,12 @@ namespace VECS
                 var region = _drawBatches[key];
                 var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(key);
                 pipeline.PushConstants.SetPushConstantUInt(ShaderProperties.CameraIndex_PushConstantId, pushConstantIndex, _targetCamera);
-                if (pipeline.IsMeshShader && (DrawType.Mesh | drawMode) == drawMode)
+                if (pipeline.IsMeshShader && (DrawMode.Mesh | drawMode) == drawMode)
                 {
                     var cmds = _meshDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawMeshCommandsPushConstantOverride(pushConstantIndex, commandBuffer, cmds, region.Count, cullMode);
                 }
-                else if (!pipeline.IsMeshShader && (DrawType.Vertex | drawMode) == drawMode)
+                else if (!pipeline.IsMeshShader && (DrawMode.Vertex | drawMode) == drawMode)
                 {
                     var cmds = _indirectDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawCommandsPushConstantOverride(pushConstantIndex, commandBuffer, cmds, region.Count, indirectCmds, cullMode);
@@ -440,10 +440,10 @@ namespace VECS
             GraphicsDevice.EndLabelCmd(commandBuffer);
         }
 
-        internal void ExecuteDraws<T>(SwapChainBuffer<VECSDrawIndexIndirectCommand> indirectCmds, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
+        internal void ExecuteDraws<T>(SwapChainBuffer<VECSDrawIndexIndirectCommand> indirectCmds, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
         {
             drawMode = drawMode.NormalizeForMeshShading();
-            if (drawMode == DrawType.None) return;
+            if (drawMode == DrawMode.None) return;
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"Draw {AssetName} Queue");
             // draw batches/draw calls do not align
             for (int i = 0; i < _drawBatchExecuteOrder.Length; i++)
@@ -451,12 +451,12 @@ namespace VECS
                 int key = _drawBatchExecuteOrder[i];
                 var region = _drawBatches[key];
                 var pipeline = AssetDataBase<GraphicsPipeline>.GetHashed(key);
-                if (pipeline.IsMeshShader && (DrawType.Mesh | drawMode) == drawMode)
+                if (pipeline.IsMeshShader && (DrawMode.Mesh | drawMode) == drawMode)
                 {
                     var cmds = _meshDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawMeshCommandsPushConstantOverride(pushConstantBuffer, commandBuffer, cmds, region.Count, cullMode);
                 }
-                else if(!pipeline.IsMeshShader && (DrawType.Vertex | drawMode) == drawMode)
+                else if(!pipeline.IsMeshShader && (DrawMode.Vertex | drawMode) == drawMode)
                 {
                     var cmds = _indirectDrawCalls.AsSpan(region.StartIndex, region.Count);
                     pipeline.ExecuteDrawCommandsPushConstantOverride(pushConstantBuffer, commandBuffer, cmds, region.Count, indirectCmds, cullMode);

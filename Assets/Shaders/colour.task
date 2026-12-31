@@ -7,7 +7,7 @@
 #include "common_structures.glsl"
 #include "mesh_task_common.glsl"
 #include "task_only.glsl"
-#include "ComputeShaders/culling_helpers.glsl"
+#include "ComputeShaders/Culling/culling_helpers.glsl"
 
 layout (std140, set = 0, binding = 0) readonly buffer ObjectMatricesBuffer{
 	ObjectMatrices matrices[];

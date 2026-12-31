@@ -280,7 +280,7 @@ namespace VECS
 
                     MeshShadingPass(cameraOffset, passCount, renderScale, frameInfo.CommandBuffer, arrayTex);
 
-                    if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawType.Vertex))
+                    if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawMode.Vertex))
                     {
                         GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Vertex Passes");
                         for (int i = 0; i < passCount; i++)
@@ -351,7 +351,7 @@ namespace VECS
                 _viewMatrices.AsSpan(cameraOffset, 4)
             );
 
-            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawType.Mesh);
+            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawMode.Mesh);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass Mesh Shader");
             VkRenderingAttachmentInfo depth = GetAttchmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
@@ -364,7 +364,7 @@ namespace VECS
             SetViewPort(commandBuffer, (uint)(arrayTex.Width * renderScale));
 
             Span<DepthOnlyPushConstants> pushBuffer = stackalloc DepthOnlyPushConstants[1];
-            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawType.Mesh : DrawType.None);
+            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawMode.Mesh : DrawMode.None);
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
 
@@ -388,11 +388,11 @@ namespace VECS
                 LayerCount = 1
             };
 
-            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawType.Vertex);
+            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawMode.Vertex);
             BeginRenderingTexArray(cascadeIndex, renderScale, commandBuffer, arrayTex, loadOp);
 
             Span<DepthOnlyPushConstants> pushBuffer = [new() { BufferSelect = DIRECTIONAL_SHADOWS_PUSH_CONSTANT_INDEX, MatrixStartIndex = cameraOffset + cascadeIndex }];
-            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawType.Vertex : DrawType.None);
+            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawMode.Vertex : DrawMode.None);
 
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);

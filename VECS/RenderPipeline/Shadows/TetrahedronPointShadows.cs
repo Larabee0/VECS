@@ -268,7 +268,7 @@ namespace VECS
                 int count = i < requiredPasses - 1 ? MAX_POINT_SHADOWS_PER_MESH_PASS : plLights.Length % MAX_POINT_SHADOWS_PER_MESH_PASS;
                 depthBufferInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, 0, plLights.Slice(MAX_POINT_SHADOWS_PER_MESH_PASS * i, count));
 
-                bool draw = CullShadow(commandBuffer, depthBufferInfo, DrawType.Mesh);
+                bool draw = CullShadow(commandBuffer, depthBufferInfo, DrawMode.Mesh);
 
                 VkRenderingAttachmentInfo depth = GetAttchmentInfo(tex._imageView, i != 0 ? VkAttachmentLoadOp.Load : VkAttachmentLoadOp.Clear);
                 VkRenderingInfo renderingInfo = GetRenderingInfo(depth, 1, 1, (uint)tex.Width);
@@ -276,7 +276,7 @@ namespace VECS
                 GraphicsDevice.BeginLabelCmd(commandBuffer, $"Depth Mesh Shader Pass {i}");
                 GraphicsDevice.DeviceAPI.vkCmdBeginRendering(commandBuffer, &renderingInfo);
                 SetViewPort(commandBuffer, (uint)tex.Width);
-                DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.None, draw ? DrawType.Mesh : DrawType.None);
+                DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.None, draw ? DrawMode.Mesh : DrawMode.None);
                 GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
                 GraphicsDevice.EndLabelCmd(commandBuffer);
             }

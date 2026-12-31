@@ -266,7 +266,7 @@ namespace VECS
                 }
 #endif
 
-                if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawType.Vertex))
+                if (DrawBlob.HasDrawItems(Depth_Only_Queue_Name, DrawMode.Vertex))
                 {
                     GraphicsDevice.BeginLabelCmd(frameInfo.CommandBuffer, "Vertex Passes");
                     VertexPass(frameInfo, passCount, pointLightPasses, VkAttachmentLoadOp.Load);
@@ -318,7 +318,7 @@ namespace VECS
 
             CullData depthBufferCullInfo = new(SHADOW_INCLUDE_MASK, SHADOW_EXCLUDE_MASK, SHADOW_CULL_MODE, Vector4.One, POINT_SHADOWS_PUSH_CONSTANT_INDEX,  (ushort)(pointLightPass.Index * 6), pointLightPass.CubeProjection, viewMatrices);
 
-            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawType.Mesh);
+            bool draw = CullShadow(commandBuffer, depthBufferCullInfo, DrawMode.Mesh);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass Mesh Shader");
             VkRenderingAttachmentInfo depth = GetAttchmentInfo(arrayTex._imageView, VkAttachmentLoadOp.Clear);
@@ -327,7 +327,7 @@ namespace VECS
             SetViewPort(commandBuffer, (uint)arrayTex.Width);
 
             Span<DepthOnlyPushConstants> pushBuffer = stackalloc DepthOnlyPushConstants[1];
-            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawType.Mesh : DrawType.None);
+            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawMode.Mesh : DrawMode.None);
 
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);
@@ -346,12 +346,12 @@ namespace VECS
                 LayerCount = 1
             };
 
-            bool draw = CullShadow(commandBuffer, depthBufferCullInfo,DrawType.Vertex);
+            bool draw = CullShadow(commandBuffer, depthBufferCullInfo,DrawMode.Vertex);
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, "Depth Pass");
             BeginShadowPass(commandBuffer, arrayTex.AdditionalImageViews[i], (uint)arrayTex.Width, loadOp);
 
-            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawType.Vertex : DrawType.None);
+            DrawDepthOnly(commandBuffer, pushBuffer, VkCullModeFlags.Front, draw ? DrawMode.Vertex : DrawMode.None);
 
             GraphicsDevice.DeviceAPI.vkCmdEndRendering(commandBuffer);
             GraphicsDevice.EndLabelCmd(commandBuffer);

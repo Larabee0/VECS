@@ -1,107 +1,16 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
+#if DEBUG
 using System.Threading;
+#endif
 using VECS.ECS;
 using VECS.ECS.Presentation;
 using VECS.LowLevel;
 using Vortice.Vulkan;
 
 namespace VECS
-{
-
-
-    [StructLayout(LayoutKind.Sequential, Size = 32)]
-    public struct MeshTaskCommand
-    {
-        public uint MeshletStartIndex;
-        public uint MeshletCount;
-        public uint TaskStartIndex;
-        public uint TriangleStartIndex;
-
-        public uint VertexStartIndex;
-        public uint AbsMatrixIndex;
-        public uint LocalMatrixIndex;
-        private readonly ushort _viewMask;
-        public RenderLayer LayerFlags;
-
-        public MeshTaskCommand(uint meshletStartIndex, uint meshletCount, uint absMatrixIndex, RenderLayer layerFlags)
-        {
-            MeshletStartIndex = meshletStartIndex;
-            MeshletCount = meshletCount;
-            AbsMatrixIndex = absMatrixIndex;
-            LocalMatrixIndex = absMatrixIndex;
-            LayerFlags = layerFlags;
-        }
-    }
-
-    [StructLayout(LayoutKind.Sequential, Size = 20)]
-    internal struct MeshIndirectDraw
-    {
-        public uint GroupCountX;
-        public uint GroupCountY;
-        public uint GroupCountZ;
-        public uint CommandStart;
-        public uint CommandEnd;
-    }
-
-    [Flags]
-    public enum DrawType : byte
-    {
-        None,
-        Vertex = 1,
-        Mesh = 2,
-        All = Mesh | Vertex
-    }
-
-    public static class DrawModeExtensions
-    {
-        public static DrawType NormalizeForMeshShading(this DrawType drawType)
-        {
-            return !GraphicsDevice.MeshShading && (DrawType.Mesh | drawType) == drawType ? DrawType.Vertex : drawType;
-        }
-    }
-
-
-
-    internal readonly struct MatComparerer : IComparer<RenderMesh>, IComparer<MaterialDrawCommand>
-    {
-        public readonly static MatComparerer Comparer = new();
-
-        public readonly int Compare(RenderMesh x, RenderMesh y)
-        {
-            var matX = x.Material;
-            var matY = y.Material;
-            var comp = matX.Transparent.CompareTo(matY.Transparent);
-            if (comp != 0) return comp;
-            comp = matX.Hash.CompareTo(matY.Hash);
-            if (comp != 0) return comp;
-            comp = matX.Variant.CompareTo(matY.Variant);
-            if (comp != 0) return comp;
-            comp = matX.Entity.CompareTo(matY.Entity);
-            if (comp != 0) return comp;
-
-            var meshX = x.Mesh;
-            var meshY = y.Mesh;
-            comp = meshX.Hash.CompareTo(meshY.Hash);
-            if (comp != 0) return comp;
-            return meshX.SubMesh.CompareTo(meshY.SubMesh);
-
-        }
-
-        public int Compare(MaterialDrawCommand x, MaterialDrawCommand y)
-        {
-            var comp = x.Material.CompareTo(y.Material);
-            if(comp != 0) return comp;
-            comp =  x.Variant.CompareTo(y.Variant);
-            if (comp != 0) return comp;
-            comp = x.Entity.CompareTo(y.Entity);
-            if (comp != 0) return comp;
-            return x.DirectMesh.CompareTo(y.DirectMesh);
-        }
-    }
-
+{ 
     public static partial class DrawBlob
     {
         private static RenderBuffer[] _renderBuffers;
@@ -125,8 +34,7 @@ namespace VECS
         private static int _entityCount;
         public static void Reset()
         {
-            Type baseRenderBuffer = typeof(RenderBuffer);
-            List<Type> renderBufferTypes = baseRenderBuffer.AllSubclassesNonAbstract();
+            List<Type> renderBufferTypes = typeof(RenderBuffer).AllSubclassesNonAbstract();
             
 
             if (_renderBuffers != null)
@@ -446,41 +354,41 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute(DrawQueueBase queue, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
+        internal static void Execute(DrawQueueBase queue, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All)
         {
             queue.ExecuteDraws(_indirectCmdBuffer,commandBuffer, pushConstantIndex, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute<T>(DrawQueueBase queue, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
+        internal static void Execute<T>(DrawQueueBase queue, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
         {
             queue.ExecuteDraws(_indirectCmdBuffer, commandBuffer, pushConstantBuffer, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute(int queueId, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
+        internal static void Execute(int queueId, VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All)
         {
             if (!_queueLookup.TryGetValue(queueId, out var queue)) return;
             Execute(queue, commandBuffer, pushConstantIndex, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Execute<T>(int queueId, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
+        internal static void Execute<T>(int queueId, VkCommandBuffer commandBuffer, Span<T> pushConstantBuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
         {
             if (!_queueLookup.TryGetValue(queueId, out var queue)) return;
             Execute(queue, commandBuffer, pushConstantBuffer, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool Cull(DrawQueueBase queue, VkCommandBuffer commandBuffer, CullData cullData, DrawType drawMode = DrawType.All)
+        internal static bool Cull(DrawQueueBase queue, VkCommandBuffer commandBuffer, CullData cullData, DrawMode drawMode = DrawMode.All)
         {
             drawMode = drawMode.NormalizeForMeshShading();
-            if (drawMode == DrawType.None) return false;
-            if (GraphicsDevice.MeshShading && (DrawType.Mesh | drawMode) == drawMode)
+            if (drawMode == DrawMode.None) return false;
+            if (GraphicsDevice.MeshShading && (DrawMode.Mesh | drawMode) == drawMode)
             {
                 GraphicsDevice.BeginLabelCmd(commandBuffer, $"Culling {queue.Label}");
                 bool cullRun = false;
-                if((DrawType.Vertex | drawMode) == drawMode)
+                if((DrawMode.Vertex | drawMode) == drawMode)
                 {
                     cullRun |= queue.Cull(commandBuffer, cullData, _indirectCmdBuffer);
                 }
@@ -495,7 +403,7 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool Cull(int queueId, VkCommandBuffer commandBuffer, CullData cullData, DrawType drawMode = DrawType.All)
+        internal static bool Cull(int queueId, VkCommandBuffer commandBuffer, CullData cullData, DrawMode drawMode = DrawMode.All)
         {
             if (!_queueLookup.TryGetValue(queueId, out var queue)) return false;
             return Cull(queue, commandBuffer, cullData, drawMode);
@@ -509,11 +417,11 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool HasDrawItems(int queueId, DrawType drawMode)
+        internal static bool HasDrawItems(int queueId, DrawMode drawMode)
         {
             if (_queueLookup.TryGetValue(queueId, out var queue) && queue.CommandCount > 0)
             {
-                return (queue.HasVertexShaders && (DrawType.Vertex | drawMode) == drawMode) || (queue.HasMeshShaders && (DrawType.Mesh | drawMode) == drawMode);
+                return (queue.HasVertexShaders && (DrawMode.Vertex | drawMode) == drawMode) || (queue.HasMeshShaders && (DrawMode.Mesh | drawMode) == drawMode);
             }
             return false;
         }

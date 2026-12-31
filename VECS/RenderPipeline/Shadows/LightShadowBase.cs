@@ -72,19 +72,19 @@ namespace VECS
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool CullShadow(VkCommandBuffer commandBuffer, CullData cullData, DrawType drawMode = DrawType.All)
+        public static bool CullShadow(VkCommandBuffer commandBuffer, CullData cullData, DrawMode drawMode = DrawMode.All)
         {
             return DrawBlob.Cull(Depth_Only_Queue_Name, commandBuffer, cullData, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void DrawDepthOnly(VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All)
+        public static void DrawDepthOnly(VkCommandBuffer commandBuffer, int pushConstantIndex, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All)
         {
             DrawBlob.Execute(Depth_Only_Queue_Name, commandBuffer, pushConstantIndex, cullMode, drawMode);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void DrawDepthOnly<T>(VkCommandBuffer commandBuffer, Span<T> pushConstantbuffer, VkCullModeFlags cullMode, DrawType drawMode = DrawType.All) where T : unmanaged
+        public static void DrawDepthOnly<T>(VkCommandBuffer commandBuffer, Span<T> pushConstantbuffer, VkCullModeFlags cullMode, DrawMode drawMode = DrawMode.All) where T : unmanaged
         {
             DrawBlob.Execute(Depth_Only_Queue_Name, commandBuffer, pushConstantbuffer, cullMode, drawMode);
         }
