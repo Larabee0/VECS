@@ -494,52 +494,9 @@ namespace VECS
             if (batchRange.Y == 0) return false;
 
             GraphicsDevice.BeginLabelCmd(commandBuffer, $"MeshTask_Cull {AssetName} Queue");
-            VkBufferMemoryBarrier2 barrier = new()
-            {
-                buffer = indirectCmdBuffer.ActiveVkBuffer,
-                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                srcAccessMask = VkAccessFlags2.IndirectCommandRead,
-                dstAccessMask = VkAccessFlags2.ShaderWrite,
-                srcStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.TaskShaderEXT | VkPipelineStageFlags2.MeshShaderEXT,
-                dstStageMask = VkPipelineStageFlags2.ComputeShader,
-                offset = batchRange.X + _meshTaskOffset * indirectCmdBuffer.UInstanceSize32,
-                size = batchRange.Y * indirectCmdBuffer.UInstanceSize32
-            };
-
-
-            MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, barrier, VkPipelineStageFlags2.DrawIndirect, VkPipelineStageFlags2.ComputeShader);
-
-            barrier = new()
-            {
-                buffer = DrawBlob._meshTaskCommands.ActiveVkBuffer,
-                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                srcAccessMask = VkAccessFlags2.IndirectCommandRead,
-                dstAccessMask = VkAccessFlags2.ShaderWrite,
-                srcStageMask = VkPipelineStageFlags2.DrawIndirect | VkPipelineStageFlags2.TaskShaderEXT | VkPipelineStageFlags2.MeshShaderEXT,
-                dstStageMask = VkPipelineStageFlags2.ComputeShader,
-                offset = 0,
-                size =Vulkan.VK_WHOLE_SIZE
-            };
-
-            MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, barrier);
-            barrier = new()
-            {
-                buffer = DrawBlob._meshTaskCullLocalData.ActiveVkBuffer,
-                srcQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                dstQueueFamilyIndex = Vulkan.VK_QUEUE_FAMILY_IGNORED,
-                srcAccessMask = VkAccessFlags2.ShaderRead,
-                dstAccessMask = VkAccessFlags2.ShaderWrite,
-                srcStageMask = VkPipelineStageFlags2.ComputeShader | VkPipelineStageFlags2.TaskShaderEXT,
-                dstStageMask = VkPipelineStageFlags2.ComputeShader,
-                offset = 0,
-                size = Vulkan.VK_WHOLE_SIZE
-            };
-
-            MemoryBarrierHelper.BufferMemoryBarrier(commandBuffer, barrier);
 
             MeshTaskCull.Cull(commandBuffer, Presenter.FrameIndex, cullData, batchRange.X + _meshTaskOffset, batchRange.Y, indirectCmdBuffer, EngineBuffers.TryGetBuffer(ShaderProperties.BoundsBufferId));
+
             GraphicsDevice.EndLabelCmd(commandBuffer);
             return true;
         }

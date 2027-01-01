@@ -6,7 +6,15 @@
 #include "culling_helpers.glsl"
 #include "../compute_texture_functions.glsl"
 
-struct DrawCommand {
+#define FLT_MAX 3.402823466e+38
+
+layout(std140, set = 0, binding = 0) readonly buffer ObjectBoundsBuffer {
+	ObjectBounds bounds[]; // see common_structures.glsl
+} boundsBuffer;
+
+// matches VECSDrawIndexIndirectCommand type (see DrawCommandStructs.cs)
+// 32 bytes
+struct VECSDrawIndexIndirectCommand {
 	uint indexCount;
     uint instanceCount;
     uint firstIndex;
@@ -16,18 +24,15 @@ struct DrawCommand {
 	uint8_t layerFlags;
 };
 
-layout(std140, set = 0, binding = 0) readonly buffer ObjectBoundsBuffer {
-	ObjectBounds bounds[];
-} boundsBuffer;
-
 layout(std140, set = 0, binding = 1) buffer InstanceBuffer {
-	DrawCommand Draws[];
+	VECSDrawIndexIndirectCommand Draws[];
 } drawBuffer;
 
 layout(set = 0, binding = 2) uniform sampler2D depthPyramid;
 
+// matches VECS CullData type (see CullData.cs)
+// 496 bytes algins as 16 bytes
 layout(set = 0, binding = 3) uniform CullData{
-	// vec4 frustum[6]; // data for left/right/top/bottom frustum planes
 	mat4 viewProj[6];
 	mat4 viewMatrix;
 	vec4 pyramid;
@@ -45,8 +50,7 @@ layout(set = 0, binding = 3) uniform CullData{
     uint8_t cullShape;
 } cullData;
 
-#define FLT_MAX 3.402823466e+38
-
+// transforms an object's AABB from world to camera clip space.
 void CalculateMinMax(vec4 bmin, vec4 bmax, out vec2 min_xy, out vec2 max_xy, out float min_z) {
 	vec3 corners[8]=
 	{
@@ -79,9 +83,9 @@ void CalculateMinMax(vec4 bmin, vec4 bmax, out vec2 min_xy, out vec2 max_xy, out
 	}
 }
 
-
+// sample 1 texel of the depth pyramid
 float sampleSingle(sampler2D srcMip, vec2 uv, float mipLevel){
-	return textureLod(srcMip, ClampAndScaleUV(uv, cullData.pyramid.zw,0.25, cullData.pyramid.zw), mipLevel).x;
+	return textureLod(srcMip, ClampAndScaleUV(uv, cullData.pyramid.zw, 0.25, cullData.pyramid.zw), mipLevel).x;
 }
 
 bool IsDepthVisible(uint objectIndex){
@@ -89,32 +93,36 @@ bool IsDepthVisible(uint objectIndex){
 	ObjectBounds bounds = boundsBuffer.bounds[objectIndex];
 
 	vec4 bmin = bounds.bMin;
-	float cullOveride = bmin.w;
-	if(cullOveride >= 2) return true;
+
+	// force drawing of this object
+	if(bmin.w >= 2) return true;
 
 	vec4 bmax = bounds.bMax;
-
 
 	vec2 min_xy;
 	vec2 max_xy;
 	float min_z;
 
 	CalculateMinMax(bmin, bmax, min_xy, max_xy, min_z);
+
 	vec4 cameraClipSpace = cullData.viewProj[0][3];
 
+	// if the object contains the camera, drawing is enabled
 	bool containsCamera = all(greaterThanEqual(cullData.viewMatrix[0].xyz,bmin.xyz)) && all(lessThanEqual(cullData.viewMatrix[0].xyz,bmax.xyz));
+
 	if(containsCamera) {
 		return true;
 	}
+	
 	vec2 boxWidth = max_xy - min_xy;
 	vec2 texelSize = boxWidth * cullData.pyramid.xy;
 	float maxDimention = max(texelSize.x, texelSize.y);
 	
-	float mip = floor(log2(maxDimention));
-	mip = min(mip, 8);
+	float mip = min(floor(log2(maxDimention)), 8.0);;
 
 	vec4 box = vec4(min_xy, max_xy);
 
+	// sample the depth Pyramid at the box corners, take the max
 	float sample1 = sampleSingle(depthPyramid, box.xy, mip).x;
 	float sample2 = sampleSingle(depthPyramid, box.zy, mip).x;
 	float sample3 = sampleSingle(depthPyramid, box.xw, mip).x;
@@ -122,9 +130,7 @@ bool IsDepthVisible(uint objectIndex){
 
 	float max_z = max(max(max(sample1, sample2), sample3), sample4);
 
-	return ( min_z) <= max_z +0.02;
-	
-	//return true;
+	return (min_z) <= max_z + 0.02;
 }
 
 
@@ -133,15 +139,22 @@ void main() {
 	uint gID = gl_GlobalInvocationID.x;
 	if(gID < cullData.drawCount)
 	{
+		// basically gets what cull operations to apply to this object and if it is even included in the current cull operation.
+		// see culling_helpers.glsl
 		bvec4 cullModeInfo = cullingMode(drawBuffer.Draws[gID].layerFlags, cullData.includeMask, cullData.excludeMask, cullData.cullMode);
 
+
+		// cullModeInfo.x = if the object is included in the pass.
 		if(cullModeInfo.x && cullModeInfo.y){
+			// is included and  Frustum culling enabled
 			cullModeInfo.x = IsVisible(
 				boundsBuffer.bounds[drawBuffer.Draws[gID].absMatrixIndex],
-				cullModeInfo.z,
+				cullModeInfo.z, // distance culling enabled flag, done extention of frustum culling
 				cullData.viewProj[0]
 			);
 		}
+
+		// if still visible and depth culling enabled
 		if(cullModeInfo.x && cullModeInfo.w){
 			cullModeInfo.x = IsDepthVisible(drawBuffer.Draws[gID].absMatrixIndex);
 		}

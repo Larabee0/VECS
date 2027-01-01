@@ -12,7 +12,6 @@ namespace VECS
         public uint firstInstance;
         public uint absMatrixIndex;
         public RenderLayer layerFlags;
-        public byte drawnFlag;
 
         public VECSDrawIndexIndirectCommand()
         {

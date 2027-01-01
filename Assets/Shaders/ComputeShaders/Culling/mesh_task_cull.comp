@@ -8,6 +8,12 @@
 #include "culling_helpers.glsl"
 #include "../../view_projection_amplification_helpers.glsl"
 
+layout(std140, set = 0, binding = 0) readonly buffer ObjectBoundsBuffer {
+	ObjectBounds bounds[];
+} boundsBuffer;
+
+
+// matches VECS MeshIndirectDraw type (see DrawCommandStructs.cs)
 struct MeshIndirectDraw {
     uint groupCountsX;
     uint groupCountsY;
@@ -16,23 +22,23 @@ struct MeshIndirectDraw {
     uint count;
 };
 
-layout(std140, set = 0, binding = 0) readonly buffer ObjectBoundsBuffer {
-	ObjectBounds bounds[];
-} boundsBuffer;
-
 layout(set = 0, binding = 1) buffer InstanceBuffer {
 	MeshIndirectDraw Draws[];
 } drawBuffer;
 
+
+// matches VECS MeshTaskCommand type (see DrawCommandStructs.cs)
+// see mesh_task_common.glsl for glsl definition
+// 32 bytes
 layout(std140, set = 0, binding = 2) buffer TaskCommands {
 	MeshTaskCommand values[];
 } meshTaskCommands;
 
+// matches VECS CullData type (see CullData.cs)
+// 496 bytes algins as 16 bytes
 layout(set = 0, binding = 3) uniform CullData {
-	//vec4 frustum[6]; // data for left/right/top/bottom frustum planes
     mat4 viewProj[6];
 	mat4 viewMatrix;
-    //vec4 sphere;
 	vec4 pyramid;
 	float zNear;
 	float P00;
@@ -49,27 +55,78 @@ layout(set = 0, binding = 3) uniform CullData {
 } cullData;
 
 
+// Has no VECS equivlent, only used to pass cull data from this culling shader and the mesh/task shaders
+// see mesh_task_common.glsl for glsl definition
+// 392 bytes | buffer length always 1
 layout(std140, set = 0, binding = 4) buffer MeshTaskLocalCullInfo {
 	MeshTaskCullData values[];
 } meshTaskCullData;
 
-shared uint paddedMeshlets;
-shared uvec2 commandRange;
-shared uint commandsPerThread;
-shared uint usedLayerCount;
+shared uint paddedMeshlets; // total number of meshlets to dispatch for
+shared uint usedLayerCount; // total number of texture layers that will be active (0 to 6)
+
+shared uvec2 commandRange; // range in the meshTaskCommands buffer this workgroup will operate on
+shared uint commandsPerThread; // how many meshTaskCommands will be processed by each workgroup thread
 
 layout(local_size_x = 128) in;
+
+// very similar as frustum_cull.comp it just performs a cull for each active layer as controlled by cullData.layerCount
+// this multilayer approach is used for pretty much everything
+void FrustumCull(ObjectBounds bounds, inout bvec4 cullModeInfo, inout uint16_t viewMask) {
+    for(uint i = 0; i < cullData.layerCount; i++) {
+        bool visible = IsVisible(
+            bounds,
+            cullModeInfo.z,
+            cullData.viewProj[i]
+        );
+
+        // get the bit mask for the current layer index
+        // this will be zero if the object is not visible
+        viewMask |= (GetLayerProjectBitMask(i) * uint16_t(visible));
+        // update cullModeInfo if become visible
+        cullModeInfo.x = cullModeInfo.x || visible;
+    }
+}
+
+
+// note that tile (tetrahedron) point lights aren't working currently they suffer from terrible acne
+
+// for tiled point  lights, task y = num point lights for tiled Pointlights, culled by this compute shader
+// task shader wont emit meshlets per light
+// task shader culls per light view matrix but always has to launch 4 mesh shaders in y axis for tiled pointlights
+// mesh shader culls tris per face of the point light tetraheadron 
+void SphereCull(ObjectBounds bounds, inout bvec4 cullModeInfo, inout uint16_t viewMask) {
+
+    for(uint i = 0; i < cullData.sphereCount; i++) {
+        bool visible = AABB_Intersects_Sphere(bounds, getSphere(cullData.viewProj, i));
+        
+        // get the bit mask for the current layer index
+        // this will be zero if the object is not visible
+        viewMask |= (GetLayerProjectBitMask(i) * uint16_t(visible));
+        // update cullModeInfo if become visible
+        cullModeInfo.x = cullModeInfo.x || visible;
+    }
+}
+
 void main() {
 
+    // initial values for workgroup shared variables
     if(gl_LocalInvocationID.x == 0){
         paddedMeshlets = 0;
         usedLayerCount = 0;
-        commandRange = uvec2(drawBuffer.Draws[gl_WorkGroupID.x].start,drawBuffer.Draws[gl_WorkGroupID.x].count);
-        commandsPerThread = GetComputeShaderGroupCount( commandRange.y, gl_WorkGroupSize.x);
-    	//debugPrintfEXT("%u cullinfo global offset: %u | count: %u | per therad: %u", gl_WorkGroupID.x, commandRange.x, commandRange.y, commandsPerThread);
-		
+
+        // set the workgroup's command range from the draw buffer
+        commandRange = uvec2(drawBuffer.Draws[gl_WorkGroupID.x].start, drawBuffer.Draws[gl_WorkGroupID.x].count);
+        // calcualte meshTaskCommands per worker group thread
+        commandsPerThread = GetComputeShaderGroupCount(commandRange.y, gl_WorkGroupSize.x);
     }
-    if(gl_GlobalInvocationID.x == 0){
+    
+    // sync workgroup
+    barrier();
+
+    // copy the required culling data to the buffer accessible by the task shader.
+    // only written to by invocation 0 by dispatchCmd
+    if(gl_GlobalInvocationID.x == 0) {
         meshTaskCullData.values[0].viewProj[0] = cullData.viewProj[0];
         meshTaskCullData.values[0].viewProj[1] = cullData.viewProj[1];
         meshTaskCullData.values[0].viewProj[2] = cullData.viewProj[2];
@@ -77,113 +134,116 @@ void main() {
         meshTaskCullData.values[0].viewProj[3] = cullData.viewProj[3];
         meshTaskCullData.values[0].viewProj[4] = cullData.viewProj[4];
         meshTaskCullData.values[0].viewProj[5] = cullData.viewProj[5];
+
         meshTaskCullData.values[0].includeMask = cullData.includeMask;
         meshTaskCullData.values[0].excludeMask = cullData.excludeMask;
         meshTaskCullData.values[0].cullMode = cullData.cullMode;
         
         meshTaskCullData.values[0].maxLayers = uint8_t(cullData.layerCount);
         meshTaskCullData.values[0].sphereCount = uint8_t(cullData.sphereCount);
+
         meshTaskCullData.values[0].projectionBufferSelect = uint8_t(cullData.projectionSelect);
         meshTaskCullData.values[0].projectionBufferOffset = cullData.projectionIndex;
     }
 
-    barrier();
-
+    // abort if no commands or commands per thread and we aren't the 0th local invocation
 	if((commandRange.y == 0 || commandsPerThread == 0) && gl_LocalInvocationID.x != 0){
         return;
     }
 
-    uint localOffset = commandRange.x +( gl_LocalInvocationID.x * commandsPerThread);
+    // calculate the offset of this invocation within the command range
+    uint localOffset = commandRange.x + (gl_LocalInvocationID.x * commandsPerThread);
+    // calculate number of meshTaskCommands to process in this invocation
     uint count = localOffset + commandsPerThread;
     uint max = commandRange.x + commandRange.y;
     
-
+    // if our offset is greater than max, do not process any commands
     if(localOffset >= max){
         count = 0;
     }
 
+    // cap command count to max
     if(count > max) {
         count = max;
     }
 
+    // if no commands to process after offset calculations, abort now
+    // continue if 0th local invocation
     if(count == 0 && gl_LocalInvocationID.x != 0) return;
-    //debugPrintfEXT("%u %u cullinfo localOffset: %u | Count: %u | Max: %u", gl_WorkGroupID.x, gl_LocalInvocationID.x, localOffset, count, max);
+    
+    // process cull commands
     bvec4 cullModeInfo;
     ObjectBounds bounds;
+    
     uint cullShape = uint(cullData.cullShape);
+
+    // the viewMask is a bitmask used to flag an object as being visible to any, all or none of the six viewprojections/texture layers
+    // this information is used by the task and mesh shader to amplify the geometry for each texture layer that needs it.
     uint16_t viewMask;
-    bool visible;
+    // for each object our local thread is to process
     for(uint i = localOffset; i < count; i++) {
         viewMask = Layer_Project_None;
-		cullModeInfo = cullingMode(meshTaskCommands.values[i].layerFlags, cullData.includeMask, cullData.excludeMask, cullData.cullMode);
-        bounds = boundsBuffer.bounds[meshTaskCommands.values[i].absMatrixIndex];
         
+		// basically gets what cull operations to apply to this object and if it is even included in the current cull operation.
+		// see culling_helpers.glsl
+		cullModeInfo = cullingMode(meshTaskCommands.values[i].layerFlags, cullData.includeMask, cullData.excludeMask, cullData.cullMode);
+
+
+        // if the object is included in this cull pass & frustum culling is enabled
+        // the specifc cullShape checks if the object is in for each enabled layer
         if(cullModeInfo.x && cullModeInfo.y) {
+            bounds = boundsBuffer.bounds[meshTaskCommands.values[i].absMatrixIndex];
+            // this gets set back to true if the object is visible in any layer
             cullModeInfo.x = false;
             switch(cullShape){
                 case 0:
-                    
-                    for(uint j = 0; j < cullData.layerCount; j++) {
-                        visible = IsVisible(
-                            bounds,
-                            cullModeInfo.z,
-                            cullData.viewProj[j]
-                        );
-
-				        viewMask |= (GetLayerProjectBitMask(j) * uint16_t(visible));
-                        cullModeInfo.x = cullModeInfo.x || visible;
-                    }
-
+                    FrustumCull(bounds, cullModeInfo, viewMask);
                 break;
                 case 1:
-                    // for cubemap point lights, task y = cubemap faces (6), culled by this compute shader
-                    // should work exactly the same as directional lights where the layer control is passed to the task shader and it doesnt emit meshlets per layer
-                    
-                    // for filed point lights as each face is a quad on the same layer we cull for the radius of the light
-                    // the task shader emits meshlets per light rather than per viewprojection matrix
-                    // the mesh shader sets its output to 0 for meshlets not within its the view bounds
-                    // for point tiled lights, task y = num point lights for tiled Pointlights culled by this compute shader
-                    // task shader wont emit meshlets per light
-                    // task shader culls per light view matrix but has to launch 4 mesh shaders in y axis for tiled pointlights
-                    // mesh shader culls tris per face of the point light tetraheadron
-                    for(uint j = 0; j < cullData.sphereCount; j++) {
-                        visible = AABB_Intersects_Sphere(bounds,
-                            getSphere(cullData.viewProj, j));
-                        
-				        viewMask |= (GetLayerProjectBitMask(j) * uint16_t(visible));
-                        cullModeInfo.x = cullModeInfo.x || visible;
-                    }
-                    
+                    SphereCull(bounds, cullModeInfo, viewMask);
                 break;
             }
         }
 
+        // object is visible in at least 1 layer
         if(cullModeInfo.x) {
+            // atomically add the number of meshlets (compensated for task shader workgroup size, hence padded)
+            // for this meshTaskCommands to paddedMeshlet
+            // the taskStart offset is set to the previous value of padded meshlets,
+            // the task shader uses this to know which workgroup should process the meshlets
             meshTaskCommands.values[i].taskStartOffset = atomicAdd(
                 paddedMeshlets,
                 GetComputeShaderGroupCount(meshTaskCommands.values[i].meshletCount, TASK_LOCAL_SIZE_X)
             );
         }
         else {
+            // if not visible, set taskStartOffset to uint.MaxValue so the task shader knows to skip it
             meshTaskCommands.values[i].taskStartOffset = TASK_COMMAND_SKIP;
+            // ensure not to flag this object as visible in any layers
             viewMask = Layer_Project_None;
         }
         meshTaskCommands.values[i].viewMask = viewMask;
+        // atomic max viewMask to usedLayerCount to track number of layers that will be active
         atomicMax(usedLayerCount, GetMaskLayerCount(viewMask));
     }
 
-
+    // sync workgroup
     barrier();
+    // the workgroup must write data to the drawBuffer if it was invoked, even if zero commands where processed.
     if(gl_LocalInvocationID.x == 0){
+
+        // number of meshlets that passed culling
         drawBuffer.Draws[gl_WorkGroupID.x].groupCountsX = paddedMeshlets;
-        switch(cullShape){
-            case 0:
-                drawBuffer.Draws[gl_WorkGroupID.x].groupCountsY = min(usedLayerCount,cullData.layerCount);
-                break;
-            case 1:
-                drawBuffer.Draws[gl_WorkGroupID.x].groupCountsY = min(usedLayerCount,cullData.sphereCount);
-                break;
-        }
+
+
+        // number of layers these meshlets *may* appear in
+        drawBuffer.Draws[gl_WorkGroupID.x].groupCountsY = min(usedLayerCount,
+            cullShape <= 0 
+                ? cullData.layerCount
+                : cullData.sphereCount
+        );
+
+        // z always 1
         drawBuffer.Draws[gl_WorkGroupID.x].groupCountsZ = 1;
     }
 }
